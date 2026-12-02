@@ -7,7 +7,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 export default function EditorField({ name = "content", initialHtml, onChange, media = [], links = [] }: { name?: string; initialHtml: string; onChange?: (h: string) => void; media?: MediaItem[]; links?: LinkTarget[] }) {
   const ref = useRef<HTMLDivElement>(null); const saved = useRef<Range | null>(null);
   const [html, setHtml] = useState(initialHtml); const [preview, setPreview] = useState(false);
-  useEffect(() => { if (ref.current) ref.current.innerHTML = initialHtml; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ref.current) ref.current.innerHTML = initialHtml; try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch {} }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const sync = () => { const h = ref.current?.innerHTML ?? ""; setHtml(h); onChange?.(h); };
   const keep = () => { const s = window.getSelection(); if (s?.rangeCount && ref.current?.contains(s.anchorNode)) saved.current = s.getRangeAt(0).cloneRange(); };
   const run = (c: string, v?: string) => {
@@ -15,6 +15,8 @@ export default function EditorField({ name = "content", initialHtml, onChange, m
     const s = window.getSelection(); if (saved.current && s) { s.removeAllRanges(); s.addRange(saved.current); }
     document.execCommand(c, false, v); sync(); keep();
   };
+  // Alignment is stored as inline text-align (allowed by the sanitizer). styleWithCSS is switched on only for this, so bold/italic keep using <strong>/<em>.
+  const align = (c: string) => { try { document.execCommand("styleWithCSS", false, "true"); } catch {} run(c); try { document.execCommand("styleWithCSS", false, "false"); } catch {} };
   const hasSel = () => !!saved.current && !saved.current.collapsed;
   const link = () => { const u = prompt("Link URL (https://… or /page)"); if (u && /^(https:\/\/|http:\/\/|\/(?!\/)|mailto:)/.test(u)) run("createLink", u); };
   const internal = (href: string) => { if (!href) return; const t = links.find((l) => l.href === href); hasSel() ? run("createLink", href) : run("insertHTML", `<a href="${esc(href)}">${esc(t?.title ?? href)}</a>`); };
@@ -25,7 +27,8 @@ export default function EditorField({ name = "content", initialHtml, onChange, m
   return (<div>
     <div className="edtool" role="toolbar" aria-label="Editor toolbar">
       <select aria-label="Block type" defaultValue="" onChange={(e) => { if (e.target.value) run("formatBlock", `<${e.target.value}>`); e.target.value = ""; }}><option value="">Format…</option><option value="p">Paragraph</option>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={`h${n}`}>Heading {n}</option>)}<option value="blockquote">Quote</option></select>
-      <button type="button" onMouseDown={md} onClick={() => run("bold")}><b>B</b></button><button type="button" onMouseDown={md} onClick={() => run("italic")}><i>I</i></button>
+      <button type="button" onMouseDown={md} onClick={() => run("bold")}><b>B</b></button><button type="button" onMouseDown={md} onClick={() => run("italic")}><i>I</i></button><button type="button" title="Underline" aria-label="Underline" onMouseDown={md} onClick={() => run("underline")}><u>U</u></button>
+      <span className="edgrp" role="group" aria-label="Text alignment"><button type="button" title="Align left" aria-label="Align left" onMouseDown={md} onClick={() => align("justifyLeft")}>⯇ Left</button><button type="button" title="Center" aria-label="Align center" onMouseDown={md} onClick={() => align("justifyCenter")}>Center</button><button type="button" title="Align right" aria-label="Align right" onMouseDown={md} onClick={() => align("justifyRight")}>Right ⯈</button><button type="button" title="Justify" aria-label="Justify" onMouseDown={md} onClick={() => align("justifyFull")}>Justify</button></span>
       <button type="button" onMouseDown={md} onClick={() => run("insertUnorderedList")}>• List</button><button type="button" onMouseDown={md} onClick={() => run("insertOrderedList")}>1. List</button>
       <button type="button" onMouseDown={md} onClick={link}>Link</button><button type="button" onMouseDown={md} onClick={table}>Table</button>
       <button type="button" onMouseDown={md} onClick={() => run("removeFormat")}>Clear</button>
