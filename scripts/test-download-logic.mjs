@@ -164,6 +164,11 @@ await ok("facebook: parses HD and SD links and cleans the title", () => {
   assert.equal(v.title, "My clip"); assert.deepEqual(v.options.map((o) => o.label), ["HD", "SD"]); assert.equal(v.options[0].url, HD);
   assert.equal(cleanTitle("Some title | Facebook"), "Some title"); assert.equal(cleanTitle(""), "Facebook video"); assert.equal(cleanTitle("Facebook"), "Facebook video");
 });
+await ok("facebook: regional video edges are rewritten to the global CDN host, query kept", () => {
+  const v = parseFacebookHtml(fbPage("https://video-iad6-1.xx.fbcdn.net/o1/v/t2/a.mp4?oh=SIG&oe=EXP", "https://video.flhe23-1.fna.fbcdn.net/v/b.mp4?oh=S2"));
+  assert.equal(v.options[0].url, "https://video.xx.fbcdn.net/o1/v/t2/a.mp4?oh=SIG&oe=EXP");
+  assert.equal(v.options[1].url, "https://video.xx.fbcdn.net/v/b.mp4?oh=S2");
+});
 await ok("facebook: links that are not on fbcdn.net or not https are ignored", () => {
   assert.equal(parseFacebookHtml(fbPage("https://evil.example/a.mp4", "http://video.xx.fbcdn.net/a.mp4")), null);
   assert.equal(parseFacebookHtml("<html>login required</html>"), null);
