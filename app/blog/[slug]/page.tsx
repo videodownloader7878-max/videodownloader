@@ -44,7 +44,7 @@ export default async function Post({ params }: { params: { slug: string } }) {
       <h1>{post.title}</h1>
       <p style={{ color: "var(--mut)", fontSize: 13 }}>{fmt(post.published_at)}{post.reading_time ? ` · ${post.reading_time} min read` : ""}</p>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {post.featured_image && <img src={post.featured_image} alt="" style={{ width: "100%", borderRadius: 16, margin: "8px 0 20px" }} />}
+      {post.featured_image && <img src={post.featured_image} alt={post.title} style={{ width: "100%", borderRadius: 16, margin: "8px 0 20px" }} />}
       <div className="prose" dangerouslySetInnerHTML={{ __html: clean(post.content) }} />
       <AdSlot placement="blog" />
       {faq.length > 0 && <section className="prose"><h2>Frequently asked questions</h2>{faq.map((f, i) => <details key={i}><summary>{f.q}</summary><p>{f.a}</p></details>)}</section>}
@@ -53,4 +53,3 @@ export default async function Post({ params }: { params: { slug: string } }) {
       {ld.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />}
     </main><Footer /></>);
 }
-
