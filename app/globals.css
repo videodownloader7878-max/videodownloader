@@ -233,6 +233,9 @@ ol.a-list{counter-reset:n}
 .cx-auth{max-width:440px}
 .cx-alt{text-align:center}.cx-alt a{text-decoration:underline}
 
+/* Platform downloads (Facebook) */
+.dl-opts{display:grid;gap:8px}
+
 /* Authorized Video Downloader */
 .perm{display:inline-block;padding:3px 12px;border-radius:20px;font-size:12px;font-weight:600}
 .perm-a{background:#d9f7e6;color:#0a6b3d}.perm-u{background:#fff0c2;color:#7a5a00}.perm-n{background:#ffe0e0;color:#a31c1c}

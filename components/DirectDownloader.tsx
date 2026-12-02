@@ -38,7 +38,8 @@ export default function DirectDownloader() {
     <div className="result">
       <form onSubmit={check} className="cx-form" aria-label="Check a media link">
         <label>Link to check<input type="url" required maxLength={2048} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://archive.org/details/… or https://example.com/video.mp4" /></label>
-        {detected !== "unknown" && <p className="cx-note" role="status">Detected: {PNAME[detected]}. {PNAME[detected]} doesn’t offer an official way to download other people’s videos, so no download is available for this link. Press Check link to see the official options.</p>}
+        {detected === "facebook" && <p className="cx-note" role="status">Detected: Facebook. Use our <a href={`/facebook-downloader?url=${encodeURIComponent(url.trim())}`} style={{ textDecoration: "underline" }}>Facebook Downloader</a> to download public Facebook videos.</p>}
+        {detected !== "unknown" && detected !== "facebook" && <p className="cx-note" role="status">Detected: {PNAME[detected]}. {PNAME[detected]} doesn’t offer an official way to download other people’s videos, so no download is available for this link. Press Check link to see the official options.</p>}
         <label className="chk"><input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} /><span>I confirm that I own this video or have the necessary authorization to download it.</span></label>
         <p className="cx-note">Open-license sources (Internet Archive, Wikimedia Commons) show their license. For other files, a download is offered only after you confirm above, and the result stays marked “Unverified”.</p>
         {error && <p className="warn" role="alert">{error}</p>}
