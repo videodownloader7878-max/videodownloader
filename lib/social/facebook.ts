@@ -26,6 +26,16 @@ const cdnUrl = (s: string | null): string | null => {
   if (!s) return null;
   try { const u = new URL(s); return u.protocol === "https:" && FB_CDN_HOST.test(u.hostname) ? u.href : null; } catch { return null; }
 };
+// Facebook signs video links for a regional edge near the server that asked (for Vercel, a US data-centre edge
+// such as video-iad6-1.xx.fbcdn.net) that other networks often can't reach. The same signed link is valid on the
+// global host, which routes each visitor to their nearest edge, so video links are rewritten to it.
+export const GLOBAL_VIDEO_HOST = "video.xx.fbcdn.net";
+export const globalVideoUrl = (s: string): string => {
+  const u = new URL(s);
+  if (/^video[.-][a-z0-9.-]*\.fbcdn\.net$/i.test(u.hostname)) u.hostname = GLOBAL_VIDEO_HOST;
+  return u.href;
+};
+const videoUrl = (s: string | null): string | null => { const v = cdnUrl(s); return v ? globalVideoUrl(v) : null; };
 const firstJson = (html: string, key: string): string | null => {
   const m = html.match(new RegExp(`"${key}":"((?:\\\\.|[^"\\\\])*)"`));
   return m ? jsonString(m[1]) : null;
@@ -41,8 +51,8 @@ export function cleanTitle(raw: string | null | undefined): string {
 
 // Pure: extracts title, thumbnail and HD/SD MP4 links from a Facebook video page.
 export function parseFacebookHtml(html: string): FbVideo | null {
-  const hd = cdnUrl(firstJson(html, "browser_native_hd_url")) ?? cdnUrl(firstJson(html, "playable_url_quality_hd"));
-  const sd = cdnUrl(firstJson(html, "browser_native_sd_url")) ?? cdnUrl(firstJson(html, "playable_url"));
+  const hd = videoUrl(firstJson(html, "browser_native_hd_url")) ?? videoUrl(firstJson(html, "playable_url_quality_hd"));
+  const sd = videoUrl(firstJson(html, "browser_native_sd_url")) ?? videoUrl(firstJson(html, "playable_url"));
   const options: FbOption[] = [];
   if (hd) options.push({ label: "HD", quality: "HD", url: hd, size: null, format: "MP4" });
   if (sd && sd !== hd) options.push({ label: "SD", quality: "SD", url: sd, size: null, format: "MP4" });
