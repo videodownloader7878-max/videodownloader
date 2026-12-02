@@ -23,6 +23,14 @@ Setup: see `SETUP.md` (database, first admin) and `DEPLOYMENT.md` (Vercel, env v
 - Not run by the author: `npm run build`, the SQL migrations and the RLS tests. Treat the first run as testing.
 - Starter blog posts: run `supabase/seed/blog_posts.sql` once to publish two example articles (edit or unpublish them in Admin > Blog).
 
+## Facebook Downloader
+`/facebook-downloader` downloads **public** Facebook videos and reels as MP4 (HD and SD when available).
+- `POST /api/resolve` (slug `facebook-downloader`) reads the public video page (Facebook hosts only, every redirect re-checked, no login or cookies) and returns the HD/SD file links on Facebook's CDN (`*.fbcdn.net`) with their sizes. Logic: `lib/social/facebook.ts`.
+- The browser downloads the file straight from Facebook and saves it with the video title as the name (up to 100 MB in memory, otherwise a direct link). Nothing passes through or is stored by MediaAura.
+- Private, friends-only, group, removed or login-only videos show "can't be downloaded" with Facebook's official options. Tool on/off in Admin > Tool Management still applies.
+- YouTube, Instagram and TikTok are unchanged (link check + official options).
+- Tests: `npm run test:download` includes offline Facebook parser and fetch tests.
+
 ## Authorized Video Downloader (Phase 5)
 A real download feature that only uses sources with an official, permitted way to get the file. Run migration `0009_authorized_downloader.sql`.
 - **Flow:** paste a link, tick the ownership/authorization confirmation, press Check link. `POST /api/direct/check` identifies the source, checks permission and returns download options. The browser then downloads **straight from the source**. The file never passes through MediaAura, Vercel or Supabase, and nothing is cached or stored. The server reads only headers or small metadata documents.

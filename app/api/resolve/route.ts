@@ -5,7 +5,9 @@ import { limited } from "@/lib/rateLimit";
 import { sameOrigin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getToolStatus, unavailableResponse } from "@/lib/toolStatus";
+import { fetchFacebookVideo } from "@/lib/social/facebook";
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
@@ -39,6 +41,14 @@ export async function POST(req: Request) {
         if (typeof j.title === "string") preview = { title: j.title.slice(0, 200), author: typeof j.author_name === "string" ? j.author_name.slice(0, 100) : null, thumbnail: thumb };
       }
     } catch { /* preview is optional */ }
+  }
+  // Facebook: public videos are downloadable. The file links come from the public page; the browser downloads the file.
+  if (slug === "facebook-downloader") {
+    const fb = await fetchFacebookVideo(url);
+    const download = fb.ok ? { title: fb.video.title, thumbnail: fb.video.thumbnail, options: fb.video.options } : null;
+    if (download && !preview) preview = { title: download.title, author: null, thumbnail: download.thumbnail };
+    return NextResponse.json({ platform: adapter.platform, preview, limitation: fb.ok ? adapter.limitation : fb.reason, alternatives: adapter.alternatives, download },
+      { headers: { "Cache-Control": "no-store" } });
   }
   return NextResponse.json({ platform: adapter.platform, preview, limitation: adapter.limitation, alternatives: adapter.alternatives });
 }

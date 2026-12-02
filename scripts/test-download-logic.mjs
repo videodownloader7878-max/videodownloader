@@ -8,7 +8,7 @@ import http from "node:http";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const out = mkdtempSync(join(tmpdir(), "dl-"));
-for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts"]) {
+for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts", "lib/social/facebook.ts"]) {
   const js = ts.transpileModule(readFileSync(f, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
   mkdirSync(dirname(join(out, f)), { recursive: true }); writeFileSync(join(out, f.replace(/\.ts$/, ".js")), js);
 }
@@ -153,5 +153,51 @@ await ok("downloadMedia: files over 100 MB are stopped by header and by streamin
   const stream = new ReadableStream({ pull(c) { pulled++; if (pulled > 40) return c.close(); c.enqueue(chunk); } });
   globalThis.fetch = async () => resp(stream, "video/mp4"); await assert.rejects(downloadMedia("https://a.example/x", "f"), (e) => e.reason === "size");
   assert.ok(pulled <= 15, `read too much: ${pulled} chunks`);
+});
+// ---- Facebook public video download (stubbed network) ----
+const { parseFacebookHtml, cleanTitle, fetchFacebookVideo, NOT_PUBLIC } = L("lib/social/facebook.js");
+const fbPage = (hd, sd, title = "2.8M views &#xb7; 1.3K reactions | My clip | Facebook") =>
+  `<html><head><meta property="og:title" content="${title}" /></head><body><script>{"browser_native_sd_url":${JSON.stringify(sd)},"browser_native_hd_url":${JSON.stringify(hd)}}</script></body></html>`;
+const HD = "https://video.xx.fbcdn.net/v/hd.mp4?oh=1&oe=2", SD = "https://video.xx.fbcdn.net/v/sd.mp4?oh=1&oe=2";
+await ok("facebook: parses HD and SD links and cleans the title", () => {
+  const v = parseFacebookHtml(fbPage(HD, SD));
+  assert.equal(v.title, "My clip"); assert.deepEqual(v.options.map((o) => o.label), ["HD", "SD"]); assert.equal(v.options[0].url, HD);
+  assert.equal(cleanTitle("Some title | Facebook"), "Some title"); assert.equal(cleanTitle(""), "Facebook video"); assert.equal(cleanTitle("Facebook"), "Facebook video");
+});
+await ok("facebook: links that are not on fbcdn.net or not https are ignored", () => {
+  assert.equal(parseFacebookHtml(fbPage("https://evil.example/a.mp4", "http://video.xx.fbcdn.net/a.mp4")), null);
+  assert.equal(parseFacebookHtml("<html>login required</html>"), null);
+  const only = parseFacebookHtml(fbPage("https://evil.example/a.mp4", SD)); assert.equal(only.options.length, 1); assert.equal(only.options[0].label, "SD");
+});
+const stubFetch = (routes) => async (url, init = {}) => {
+  const r = routes(String(url), init); if (r instanceof Error) throw r;
+  return new Response(r.body ?? null, { status: r.status ?? 200, headers: r.headers ?? {} });
+};
+await ok("facebook: public video returns options with sizes, following facebook redirects", async () => {
+  const f = stubFetch((u, init) => {
+    if (u.startsWith("https://fb.watch/")) return { status: 302, headers: { location: "https://www.facebook.com/watch/?v=1" } };
+    if (u.startsWith("https://www.facebook.com/watch/")) return { body: fbPage(HD, SD) };
+    if (init.method === "HEAD") return { headers: { "content-length": u.includes("hd") ? "5000000" : "1000000" } };
+    return { status: 500 };
+  });
+  const r = await fetchFacebookVideo(new URL("https://fb.watch/abc/"), f);
+  assert.equal(r.ok, true); assert.deepEqual(r.video.options.map((o) => o.size), [5000000, 1000000]);
+});
+await ok("facebook: size falls back to a range request when HEAD fails", async () => {
+  const f = stubFetch((u, init) => u.includes("facebook.com") ? { body: fbPage(HD, SD) } : init.method === "HEAD" ? { status: 405 } : { status: 206, headers: { "content-range": "bytes 0-0/777" } });
+  const r = await fetchFacebookVideo(new URL("https://www.facebook.com/x/videos/1/"), f); assert.deepEqual(r.video.options.map((o) => o.size), [777, 777]);
+});
+await ok("facebook: redirects off Facebook, login walls, missing and private videos are refused", async () => {
+  const off = await fetchFacebookVideo(new URL("https://www.facebook.com/x"), stubFetch(() => ({ status: 302, headers: { location: "http://127.0.0.1/a" } })));
+  assert.equal(off.ok, false);
+  const login = await fetchFacebookVideo(new URL("https://www.facebook.com/x"), stubFetch(() => ({ status: 302, headers: { location: "https://www.facebook.com/login/?next=x" } })));
+  assert.equal(login.ok, false); assert.equal(login.reason, NOT_PUBLIC);
+  const missing = await fetchFacebookVideo(new URL("https://www.facebook.com/x"), stubFetch(() => ({ status: 400 }))); assert.equal(missing.reason, NOT_PUBLIC);
+  const priv = await fetchFacebookVideo(new URL("https://www.facebook.com/x"), stubFetch(() => ({ body: "<html>no video</html>" }))); assert.equal(priv.reason, NOT_PUBLIC);
+  const loop = await fetchFacebookVideo(new URL("https://www.facebook.com/x"), stubFetch(() => ({ status: 302, headers: { location: "https://www.facebook.com/x" } }))); assert.equal(loop.ok, false);
+  const down = await fetchFacebookVideo(new URL("https://www.facebook.com/x"), stubFetch(() => new Error("timeout"))); assert.equal(down.ok, false);
+});
+await ok("authorized downloader points Facebook links to the Facebook Downloader", async () => {
+  const r = await checkSource("https://www.facebook.com/watch/?v=1", true); assert.equal(r.permission, "NOT_SUPPORTED"); assert.match(r.reason, /facebook-downloader/);
 });
 console.log(`\n${n} test groups passed${process.exitCode ? ", SOME FAILED" : ""}`);

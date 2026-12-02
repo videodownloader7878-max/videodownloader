@@ -42,7 +42,8 @@ export async function checkSource(input: string, declared: boolean, deps: Deps =
   try {
     if (s.kind === "social") {
       const a = adapters[s.adapterSlug!];
-      return blank({ permission: "NOT_SUPPORTED", kind: s.kind, platform: s.platform, reason: a.limitation, alternatives: a.alternatives });
+      const reason = s.adapterSlug === "facebook-downloader" ? "Facebook links are handled by our Facebook Downloader (/facebook-downloader), which downloads public Facebook videos." : a.limitation;
+      return blank({ permission: "NOT_SUPPORTED", kind: s.kind, platform: s.platform, reason, alternatives: a.alternatives });
     }
     if (s.kind === "blocked_cdn" || s.kind === "manifest") return blank({ permission: "NOT_SUPPORTED", kind: s.kind, platform: s.platform, reason: s.reason! });
     if (s.kind === "archive") return await archive(s.id!, declared, deps);
