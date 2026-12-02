@@ -15,6 +15,7 @@ export default async function Blog({ searchParams: sp }: { searchParams: SP }) {
   const { data, count, error } = await q; const base = { status: sp.status, q: s };
   return (<><h1>Blog Management</h1><Flash error={sp.error ?? error?.message} ok={sp.ok} />
     <div className="a-tabs">{[["", "All"], ...STATUSES.map((x) => [x, x[0].toUpperCase() + x.slice(1)])].map(([v, l]) => <Link key={l} className={`a-btn ${(sp.status ?? "") === v ? "on" : ""}`} href={`/admin/blog${qs(base, { status: v, page: undefined })}`}>{l}</Link>)}
+      <Link className="a-btn" href="/admin/blog/import">⬆ Import from Word</Link>
       <Link className="a-btn p" href="/admin/blog/new">+ New article</Link></div>
     <form className="a-filters"><input name="q" defaultValue={s} placeholder="Search titles" aria-label="Search" />{sp.status && <input type="hidden" name="status" value={sp.status} />}<button className="a-btn p">Search</button></form>
     <div className="a-card a-scroll">{(data ?? []).length === 0 ? <p className="a-muted">No articles yet. Create your first one.</p> : <table className="tbl"><thead><tr><th>Title</th><th>Status</th><th>Category</th><th>Published</th><th>Updated</th><th>Actions</th></tr></thead><tbody>
