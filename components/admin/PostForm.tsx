@@ -12,6 +12,16 @@ export default function PostForm({ action, post, seo, categories, tagsText, faqT
   const form = useRef<HTMLFormElement>(null);
   const [content, setContent] = useState<string>(post.content ?? "");
   const [featured, setFeatured] = useState<string>(post.featured_image ?? "");
+  const [coverBusy, setCoverBusy] = useState(false); const [coverErr, setCoverErr] = useState("");
+  async function uploadCover(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; e.target.value = ""; if (!file) return;
+    setCoverBusy(true); setCoverErr("");
+    try {
+      const fd = new FormData(); fd.append("file", file); fd.append("title", String(form.current ? new FormData(form.current).get("title") ?? "" : ""));
+      const r = await fetch("/api/admin/cover-upload", { method: "POST", body: fd }); const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.url) setCoverErr(d.error || "Upload failed."); else setFeatured(d.url);
+    } catch { setCoverErr("Network error. Please try again."); } finally { setCoverBusy(false); }
+  }
   const [sched, setSched] = useState(""); const [pub, setPub] = useState(""); const [tz, setTz] = useState("0"); const [tick, setTick] = useState(0);
   useEffect(() => { setSched(toLocal(post.scheduled_at)); setPub(toLocal(post.published_at)); setTz(String(new Date().getTimezoneOffset())); }, [post.scheduled_at, post.published_at]);
   const fd = form.current ? new FormData(form.current) : null; void tick;
@@ -50,12 +60,17 @@ export default function PostForm({ action, post, seo, categories, tagsText, faqT
             {authors.length > 0 && <label>Author<select name="author_id" defaultValue={post.author_id ?? ""}>{authors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
             <p className="a-muted">Updated date is set automatically on every save.</p>
             <button className="a-btn p">Save article</button></div>
+          <div className="a-card a-form"><h3>Cover image</h3>
+            {featured ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={featured} alt="Cover preview" style={{ width: "100%", aspectRatio: "16/9", objectFit: "cover", borderRadius: 10, border: "1px solid #e3e7f3" }} /> : <p className="a-muted">No cover image yet. Upload one below (PNG, JPEG, GIF or WebP, up to 4 MB).</p>}
+            <label className="a-btn" style={{ cursor: "pointer", textAlign: "center", justifyContent: "center" }}>{coverBusy ? "Uploading…" : featured ? "Replace cover image" : "Upload cover image"}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={uploadCover} disabled={coverBusy} hidden /></label>
+            {coverErr && <p role="alert" className="a-flash a-err">{coverErr}</p>}
+            {featured && <button type="button" className="a-btn d" onClick={() => setFeatured("")}>Remove cover image</button>}
+            <label>Or paste an image URL<input type="url" name="featured_image" value={featured} onChange={(e) => setFeatured(e.target.value)} placeholder="https://" /></label>
+            {media.length > 0 && <select aria-label="Pick from media library" value="" onChange={(e) => { const m = media.find((x) => x.id === e.target.value); if (m) setFeatured(m.url); }}><option value="">Pick from media library…</option>{media.map((m) => <option key={m.id} value={m.id}>{m.title || m.alt || m.url.split("/").pop()}</option>)}</select>}</div>
           <div className="a-card a-form"><h3>Details</h3>
             <label>Category<select name="category_id" defaultValue={post.category_id ?? ""}><option value="">None</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
             <label>Or new category<input type="text" name="category_new" maxLength={60} defaultValue={post.category_new ?? ""} /></label>
-            <label>Tags (comma separated)<input type="text" name="tags" defaultValue={tagsText} /></label>
-            <label>Featured image URL<input type="url" name="featured_image" value={featured} onChange={(e) => setFeatured(e.target.value)} placeholder="https://" /></label>
-            {media.length > 0 && <select aria-label="Pick from media library" value="" onChange={(e) => { const m = media.find((x) => x.id === e.target.value); if (m) setFeatured(m.url); }}><option value="">Pick from media library…</option>{media.map((m) => <option key={m.id} value={m.id}>{m.title || m.alt || m.url.split("/").pop()}</option>)}</select>}</div>
+            <label>Tags (comma separated)<input type="text" name="tags" defaultValue={tagsText} /></label></div>
           <div className="a-card"><h3>Writing stats</h3><p className="a-muted">{words} words · {words ? Math.max(1, Math.ceil(words / 200)) : 0} min read</p>
             <h3 style={{ marginTop: 12 }}>SEO checklist</h3><ul className="a-check">{checks.map(([l, ok]) => <li key={l} className={ok ? "ok" : "no"}>{l}</li>)}</ul></div>
         </div>
