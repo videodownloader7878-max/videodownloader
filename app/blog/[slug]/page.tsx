@@ -53,3 +53,4 @@ export default async function Post({ params }: { params: { slug: string } }) {
       {ld.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />}
     </main><Footer /></>);
 }
+
