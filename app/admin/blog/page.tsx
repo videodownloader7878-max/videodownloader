@@ -22,6 +22,7 @@ export default async function Blog({ searchParams: sp }: { searchParams: SP }) {
       {data!.map((p: any) => <tr key={p.id}><td><Link href={`/admin/blog/${p.id}`}><b>{p.title}</b></Link>{p.is_featured && <span className="a-tag y" style={{ marginLeft: 6 }}>featured</span>}<br /><small className="a-muted">/blog/{p.slug}</small></td>
         <td><span className={`a-tag ${p.status === "published" ? "g" : p.status === "scheduled" ? "y" : ""}`}>{p.status}</span></td><td>{p.categories?.name ?? "—"}</td><td>{fmtDate(p.published_at)}</td><td>{fmtDate(p.updated_at)}</td>
         <td><div className="a-inline" style={{ flexWrap: "wrap" }}>
+          <Link className="a-btn p" href={`/admin/blog/${p.id}`}>Edit</Link>
           {p.status === "published" ? <form action={setPostStatus.bind(null, p.id, "draft")}><button className="a-btn">Unpublish</button></form> : <form action={setPostStatus.bind(null, p.id, "published")}><button className="a-btn">Publish</button></form>}
           <form action={togglePostFeatured.bind(null, p.id, !p.is_featured)}><button className="a-btn">{p.is_featured ? "Unfeature" : "Feature"}</button></form>
           {hasRole(me, "admin") && <details><summary className="a-btn d">Delete</summary><form action={deletePost.bind(null, p.id)}><button className="a-btn d">Confirm delete</button></form></details>}</div></td></tr>)}</tbody></table>}</div>
