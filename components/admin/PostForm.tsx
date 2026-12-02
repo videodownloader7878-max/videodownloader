@@ -52,7 +52,7 @@ export default function PostForm({ action, post, seo, categories, tagsText, faqT
             <button className="a-btn p">Save article</button></div>
           <div className="a-card a-form"><h3>Details</h3>
             <label>Category<select name="category_id" defaultValue={post.category_id ?? ""}><option value="">None</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-            <label>Or new category<input type="text" name="category_new" maxLength={60} /></label>
+            <label>Or new category<input type="text" name="category_new" maxLength={60} defaultValue={post.category_new ?? ""} /></label>
             <label>Tags (comma separated)<input type="text" name="tags" defaultValue={tagsText} /></label>
             <label>Featured image URL<input type="url" name="featured_image" value={featured} onChange={(e) => setFeatured(e.target.value)} placeholder="https://" /></label>
             {media.length > 0 && <select aria-label="Pick from media library" value="" onChange={(e) => { const m = media.find((x) => x.id === e.target.value); if (m) setFeatured(m.url); }}><option value="">Pick from media library…</option>{media.map((m) => <option key={m.id} value={m.id}>{m.title || m.alt || m.url.split("/").pop()}</option>)}</select>}</div>
