@@ -12,8 +12,8 @@ export default async function Footer() {
         <div className="fcols">
           <div><a className="brand" href="/"><span className="logo">▶</span><span>{h.brand_name}<small>{h.tagline}</small></span></a><p>{h.footer_description}</p>
             <div className="soc">{socials.filter(([, , u]) => u.startsWith("https://")).map(([n, g, u]) => <a key={n} href={u} target="_blank" rel="noopener noreferrer" aria-label={n}>{g}</a>)}</div></div>
-          <div><h4>Quick Links</h4><ul><li><a href="/">Home</a></li><li><a href="/#tools">All Tools</a></li><li><a href="/blog">Blog</a></li><li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li></ul></div>
-          <div><h4>Tools</h4><ul>{tools.slice(0, 4).map((t) => <li key={t.slug}><a href={`/${t.slug}`}>{t.name}</a></li>)}<li><a href="/#tools">+ 8 More Tools</a></li></ul></div>
+          <div><h4>Quick Links</h4><ul><li><a href="/">Home</a></li><li><a href="/tools">All Tools</a></li><li><a href="/blog">Blog</a></li><li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li></ul></div>
+          <div><h4>Tools</h4><ul>{tools.slice(0, 4).map((t) => <li key={t.slug}><a href={`/${t.slug}`}>{t.name}</a></li>)}<li><a href="/tools">+ 8 More Tools</a></li></ul></div>
           <div><h4>Legal</h4><ul><li><a href="/privacy-policy">Privacy Policy</a></li><li><a href="/terms">Terms &amp; Conditions</a></li><li><a href="/copyright-policy">Copyright Policy</a></li><li><a href="/dmca">DMCA Policy</a></li><li><a href="/sitemap.xml">Sitemap</a></li></ul></div>
         </div>
         <div className="copy"><span>{h.copyright}</span><span>Made with ♥ for a better internet</span></div>
