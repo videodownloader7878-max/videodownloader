@@ -1,22 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { tools } from "@/lib/tools";
 export default function Header({ brandName = "MediaAura", tagline = "Download · Convert · Enjoy", logoUrl = "" }: { brandName?: string; tagline?: string; logoUrl?: string }) {
   const [theme, setTheme] = useState("dark");
   const [role, setRole] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const pathname = usePathname() || "/";
-  const [hash, setHash] = useState("");
-  useEffect(() => {
-    const sync = () => setHash(window.location.hash);
-    sync();
-    window.addEventListener("hashchange", sync);
-    window.addEventListener("popstate", sync);
-    return () => { window.removeEventListener("hashchange", sync); window.removeEventListener("popstate", sync); };
-  }, [pathname]);
   const isActive = (key: string) => {
-    if (key === "home") return pathname === "/" && hash !== "#tools";
-    if (key === "tools") return pathname === "/" && hash === "#tools";
+    if (key === "home") return pathname === "/";
+    if (key === "tools") return pathname === "/tools" || tools.some((t) => pathname === "/" + t.slug);
     return pathname === "/" + key || pathname.startsWith("/" + key + "/");
   };
   const cls = (key: string): string | undefined => (isActive(key) ? "on" : undefined);
@@ -43,7 +36,7 @@ export default function Header({ brandName = "MediaAura", tagline = "Download ·
       <a className="brand" href="/">{logoUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={logoUrl} alt="" width={40} height={40} style={{ borderRadius: 12 }} /> : <span className="logo">▶</span>}<span>{brandName}<small>{tagline}</small></span></a>
       <nav aria-label="Main">
         <a className={cls("home")} aria-current={cur("home")} href="/">Home</a>
-        <a className={cls("tools")} aria-current={cur("tools")} href="/#tools">All Tools</a>
+        <a className={cls("tools")} aria-current={cur("tools")} href="/tools">All Tools</a>
         <a className={cls("blog")} aria-current={cur("blog")} href="/blog">Blog</a>
         <a className={cls("about")} aria-current={cur("about")} href="/about">About</a>
         <a className={cls("contact")} aria-current={cur("contact")} href="/contact">Contact</a>
