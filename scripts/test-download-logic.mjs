@@ -202,6 +202,18 @@ await ok("facebook: redirects off Facebook, login walls, missing and private vid
   const loop = await fetchFacebookVideo(new URL("https://www.facebook.com/x"), stubFetch(() => ({ status: 302, headers: { location: "https://www.facebook.com/x" } }))); assert.equal(loop.ok, false);
   const down = await fetchFacebookVideo(new URL("https://www.facebook.com/x"), stubFetch(() => new Error("timeout"))); assert.equal(down.ok, false);
 });
+await ok("facebook: short share links (/share/v/…) resolve; requests carry browser navigation headers", async () => {
+  const page = '<meta property="og:title" content="Shared reel | Facebook"><script>"browser_native_hd_url":"https:\\/\\/video.xx.fbcdn.net\\/v\\/hd.mp4","browser_native_sd_url":"https:\\/\\/video.xx.fbcdn.net\\/v\\/sd.mp4"</script>';
+  const f = stubFetch((u, init) => {
+    const h = new Headers(init.headers ?? {});
+    if (u.startsWith("https://www.facebook.com/share/v/")) return h.get("sec-fetch-site") === "none" ? { status: 302, headers: { location: "https://www.facebook.com/reel/123/?rdid=x" } } : { status: 400 };
+    if (u.startsWith("https://www.facebook.com/reel/123/")) return { body: page };
+    if (u.includes("fbcdn.net")) return { headers: { "content-length": "4242" } };
+    return { status: 404 };
+  });
+  const r = await fetchFacebookVideo(new URL("https://www.facebook.com/share/v/19wJ95VSST/"), f);
+  assert.equal(r.ok, true, r.reason); assert.deepEqual(r.video.options.map((o) => o.label), ["HD", "SD"]);
+});
 await ok("authorized downloader points Facebook links to the Facebook Downloader", async () => {
   const r = await checkSource("https://www.facebook.com/watch/?v=1", true); assert.equal(r.permission, "NOT_SUPPORTED"); assert.match(r.reason, /facebook-downloader/);
 });
