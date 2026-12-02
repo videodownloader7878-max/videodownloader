@@ -8,4 +8,4 @@ const headers = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "Content-Security-Policy-Report-Only", value: csp },
 ];
-export default { async headers() { return [{ source: "/:path*", headers }]; } };
+export default { experimental: { serverComponentsExternalPackages: ["mammoth"] }, async headers() { return [{ source: "/:path*", headers }]; } };
