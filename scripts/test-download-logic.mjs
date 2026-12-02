@@ -340,13 +340,13 @@ await ok("cobalt: tries instances in order, skips broken ones, returns tunnel/re
   const seen = [];
   const f = (answers) => async (inst, init) => { seen.push(inst); const a = answers[inst]; if (a instanceof Error) throw a; return jsonRes(a, a.status === "error" ? 400 : 200); };
   const inst = ["https://a/", "https://b/", "https://c/"];
-  let r = await cb.cobalt("https://www.tiktok.com/@x/video/1", "720", f({ "https://a/": new Error("down"), "https://b/": { status: "error", error: { code: "error.api.fetch.empty" } }, "https://c/": { status: "tunnel", url: "https://c/tunnel?id=1", filename: "x.mp4" } }), inst);
-  assert.deepEqual(seen, inst); assert.equal(r.ok, true); assert.equal(r.kind, "tunnel"); assert.equal(r.url, "https://c/tunnel?id=1");
+  let r = await cb.cobalt("https://www.tiktok.com/@x/video/1", "720", f({ "https://a/": new Error("down"), "https://b/": { status: "error", error: { code: "error.api.fetch.empty" } }, "https://c/": { status: "tunnel", url: "https://c/tunnel?id=1", filename: "x.mp4" } }), inst, async () => {});
+  assert.deepEqual(seen, ["https://a/", "https://a/", "https://a/", "https://b/", "https://c/"], "a network error is retried twice on the same instance, then the next instance is tried"); assert.equal(r.ok, true); assert.equal(r.kind, "tunnel"); assert.equal(r.url, "https://c/tunnel?id=1");
   r = await cb.cobalt("u", "720", f({ "https://a/": { status: "redirect", url: "https://scontent.cdninstagram.com/v.mp4" } }), inst); assert.equal(r.kind, "redirect");
   r = await cb.cobalt("u", "720", f({ "https://a/": { status: "picker", picker: [{ type: "photo", url: "https://p/1.jpg" }, { type: "video", url: "https://p/2.mp4" }] } }), inst); assert.equal(r.url, "https://p/2.mp4");
   r = await cb.cobalt("u", "720", f({ "https://a/": { status: "tunnel", url: "http://insecure/x" }, "https://b/": { status: "tunnel", url: "javascript:alert(1)" }, "https://c/": { status: "error", error: { code: "error.api.content.video.private" } } }), inst);
   assert.equal(r.ok, false); assert.equal(r.gone, true, "non-https links are never returned; a private video is reported as gone");
-  r = await cb.cobalt("u", "720", f({ "https://a/": new Error("x"), "https://b/": new Error("x"), "https://c/": new Error("x") }), inst); assert.deepEqual(r, { ok: false, gone: false });
+  r = await cb.cobalt("u", "720", f({ "https://a/": new Error("x"), "https://b/": new Error("x"), "https://c/": new Error("x") }), inst, async () => {}); assert.deepEqual(r, { ok: false, gone: false });
   let body; await cb.cobalt("https://youtu.be/x", "360", async (i, init) => { body = JSON.parse(init.body); return jsonRes({ status: "tunnel", url: "https://t/1" }); }, ["https://a/"]);
   assert.equal(body.videoQuality, "360"); assert.equal(body.youtubeVideoCodec, "h264", "H.264 so files play everywhere");
 });
@@ -395,5 +395,38 @@ await ok("downloadMedia: assumes the given type only when the server sends none"
     globalThis.fetch = async () => new Response("<html>", { headers: { "content-type": "text/html" } });
     await assert.rejects(() => downloadMedia("https://c.example/t", "Clip", "video/mp4"), (e) => e.reason === "type", "an HTML error page is never saved as a video");
   } finally { globalThis.fetch = oldFetch; globalThis.document = oldDoc; URL.createObjectURL = oldURL.c; URL.revokeObjectURL = oldURL.r; }
+});
+
+await ok("cobalt retries: 429/5xx and network hiccups are retried with backoff; 4xx answers and timeouts are not", async () => {
+  const waits = []; const wait = async (ms) => { waits.push(ms); };
+  let calls = 0;
+  let r = await cb.cobalt("u", "720", async () => { calls++; return calls < 3 ? new Response("busy", { status: calls === 1 ? 503 : 429 }) : jsonRes({ status: "tunnel", url: "https://a/t" }); }, ["https://a/"], wait);
+  assert.equal(r.ok, true); assert.equal(calls, 3); assert.deepEqual(waits, [400, 880]);
+  calls = 0; waits.length = 0;
+  r = await cb.cobalt("u", "720", async () => { calls++; return jsonRes({ status: "error", error: { code: "error.api.content.video.unavailable" } }, 400); }, ["https://a/"], wait);
+  assert.equal(calls, 1, "a definitive 4xx is not retried"); assert.deepEqual(r, { ok: false, gone: true });
+  calls = 0;
+  r = await cb.cobalt("u", "720", async () => { calls++; const e = new Error("timed out"); e.name = "TimeoutError"; throw e; }, ["https://a/", "https://b/"], wait);
+  assert.equal(calls, 2, "a timeout moves on to the next instance instead of retrying"); assert.equal(r.ok, false);
+  calls = 0;
+  r = await cb.cobalt("u", "720", async () => { calls++; return new Response("down", { status: 502 }); }, ["https://a/"], wait);
+  assert.equal(calls, 3, "gives up after 2 retries"); assert.equal(r.ok, false);
+});
+await ok("tiktok HD format check: HEVC puts the H.264 file first; H.264 or unknown keeps HD first", async () => {
+  const box = (tag) => { const b = new Uint8Array(300); b.set([...tag].map((c) => c.charCodeAt(0)), 200); return b; };
+  assert.equal(tw.codecOf(box("hvc1")), "hevc"); assert.equal(tw.codecOf(box("hev1")), "hevc"); assert.equal(tw.codecOf(box("avc1")), "h264"); assert.equal(tw.codecOf(new Uint8Array(50)), "unknown");
+  let hdr;
+  assert.equal(await tw.videoCodec("https://www.tikwm.com/video/media/hdplay/1.mp4", async (u, init) => { hdr = init.headers; return new Response(box("hvc1"), { status: 206 }); }), "hevc");
+  assert.equal(hdr.Range, "bytes=0-65535"); assert.equal(hdr.Referer, "https://www.tikwm.com/");
+  assert.equal(await tw.videoCodec("https://v16.tiktokcdn.com/x.mp4", async () => new Response("no", { status: 403 })), "unknown");
+  assert.equal(await tw.videoCodec("https://v16.tiktokcdn.com/x.mp4", async () => { throw new Error("down"); }), "unknown");
+  const big = new Uint8Array(200000); big.set([104, 118, 99, 49], 150000);
+  assert.equal(await tw.videoCodec("https://v16.tiktokcdn.com/x.mp4", async () => new Response(big)), "unknown", "never reads past 64 KB, even if Range is ignored");
+  const tk = { ok: true, video: { title: "T", author: null, thumbnail: null, hd: "https://h/1.mp4", sd: "https://s/1.mp4", hdSize: 2, sdSize: 1 } };
+  const never = () => new Promise(() => {});
+  const labels = async (codec) => (await svc.resolveTikTok("u", "https://site.example/", { tikwm: async () => tk, cobalt: never, instagram: never, codec: async () => codec })).download.options.map((o) => `${o.label}=${o.url}`);
+  assert.deepEqual(await labels("hevc"), ["SD (plays everywhere)=https://s/1.mp4", "HD (HEVC, newer devices)=https://h/1.mp4"]);
+  assert.deepEqual(await labels("h264"), ["HD=https://h/1.mp4", "SD=https://s/1.mp4"]);
+  assert.deepEqual(await labels("unknown"), ["HD=https://h/1.mp4", "SD=https://s/1.mp4"]);
 });
 console.log(`\n${n} test groups passed${process.exitCode ? ", SOME FAILED" : ""}`);
