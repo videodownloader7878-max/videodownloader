@@ -5,7 +5,7 @@
 // No accounts, cookies or keys are used, so only public posts work. When every source fails the caller falls back to the
 // platform's official embedded player.
 import { cobalt, type CobaltQuality, type CobaltResult } from "./cobalt";
-import { tikwm, type TikwmResult } from "./tikwm";
+import { tikwm, videoCodec, type TikwmResult } from "./tikwm";
 import { instagramEmbedVideo, type IgVideo } from "./instagram";
 
 export type Option = { label: string; url: string; size: number | null; format: string };
@@ -14,8 +14,8 @@ export type ServiceResult = { ok: true; download: ServiceDownload; author: strin
 export const MEDIA_SLUGS = ["tiktok-downloader", "instagram-downloader", "youtube-downloader"] as const;
 export const MEDIA_QUALITIES: CobaltQuality[] = ["max", "720", "360"];
 
-export type Deps = { cobalt: typeof cobalt; tikwm: typeof tikwm; instagram: typeof instagramEmbedVideo };
-const real: Deps = { cobalt, tikwm, instagram: instagramEmbedVideo };
+export type Deps = { cobalt: typeof cobalt; tikwm: typeof tikwm; instagram: typeof instagramEmbedVideo; codec?: typeof videoCodec };
+const real: Deps = { cobalt, tikwm, instagram: instagramEmbedVideo, codec: videoCodec };
 
 // Tunnel links expire in about 90 seconds, so the button asks /api/media for a fresh one at click time.
 // A "redirect" answer is the platform's own file link, which lasts hours, so it is used directly.
@@ -50,8 +50,14 @@ export async function resolveTikTok(url: string, base: string, deps: Deps = real
   if (t?.ok) {
     const v = t.video;
     const options: Option[] = [];
-    if (v.hd) options.push({ label: "HD", url: v.hd, size: v.hdSize, format: "MP4" });
-    if (v.sd) options.push({ label: v.hd ? "SD" : "Video", url: v.sd, size: v.sdSize, format: "MP4" });
+    const hd = v.hd ? { url: v.hd, size: v.hdSize, format: "MP4" } : null, sd = v.sd ? { url: v.sd, size: v.sdSize, format: "MP4" } : null;
+    // An HEVC "HD" file doesn't play everywhere, so the H.264 file comes first and the HD button says what it is.
+    const codec = hd && sd && deps.codec ? await deps.codec(hd.url) : "unknown";
+    if (hd && sd && codec === "hevc") options.push({ label: "SD (plays everywhere)", ...sd }, { label: "HD (HEVC, newer devices)", ...hd });
+    else {
+      if (hd) options.push({ label: "HD", ...hd });
+      if (sd) options.push({ label: hd ? "SD" : "Video", ...sd });
+    }
     return { ok: true, author: v.author, download: { title: v.title, thumbnail: v.thumbnail, options, via: "service" } };
   }
   if (win?.c?.ok) {

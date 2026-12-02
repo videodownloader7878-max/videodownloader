@@ -42,3 +42,32 @@ export async function tikwm(url: string, fetcher: Fetcher = fetch): Promise<Tikw
   return { ok: true, video: { title: text(d.title, 200) ?? "TikTok video", author: text(author?.nickname, 100) ?? text(author?.unique_id, 100), thumbnail: cover,
     hd: hd && hd !== sd ? hd : null, sd, hdSize: num(d.hd_size), sdSize: num(d.size) } };
 }
+
+// TikTok's "HD" file is often HEVC (H.265), which some browsers and older PCs can't play, while the standard file is H.264.
+// Like Social_Media_Downloader, the first 64 KB of the HD file is read and its codec tag checked. A slow or failed check
+// answers "unknown" after 2.5 s, and the buttons stay as they are.
+export type Codec = "h264" | "hevc" | "unknown";
+const ascii = (s: string) => Array.from(s, (c) => c.charCodeAt(0));
+const TAGS: Array<[Codec, number[][]]> = [["h264", ["avc1", "avc2", "avc3", "avc4"].map(ascii)], ["hevc", ["hvc1", "hev1"].map(ascii)]];
+function has(bytes: Uint8Array, tag: number[]) {
+  outer: for (let i = 0; i <= bytes.length - tag.length; i++) { for (let k = 0; k < tag.length; k++) if (bytes[i + k] !== tag[k]) continue outer; return true; }
+  return false;
+}
+export function codecOf(bytes: Uint8Array): Codec {
+  for (const [codec, tags] of TAGS) if (tags.some((t) => has(bytes, t))) return codec;
+  return "unknown";
+}
+export async function videoCodec(url: string, fetcher: Fetcher = fetch): Promise<Codec> {
+  try {
+    const referer = /(^|\.)tikwm\.com$/i.test(new URL(url).hostname) ? "https://www.tikwm.com/" : "https://www.tiktok.com/";
+    const r = await fetcher(url, { cache: "no-store", signal: AbortSignal.timeout(2500), headers: { Range: "bytes=0-65535", "User-Agent": UA, Referer: referer } });
+    if (!r.ok || !r.body) return "unknown";
+    // Read at most 64 KB, even if the server ignores the Range header.
+    const reader = r.body.getReader(); const parts: Uint8Array[] = []; let n = 0;
+    while (n < 65536) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; }
+    await reader.cancel().catch(() => {});
+    const buf = new Uint8Array(Math.min(n, 65536)); let o = 0;
+    for (const p of parts) { const take = p.subarray(0, buf.length - o); buf.set(take, o); o += take.length; if (o >= buf.length) break; }
+    return codecOf(buf);
+  } catch { return "unknown"; }
+}

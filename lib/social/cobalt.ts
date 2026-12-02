@@ -22,16 +22,33 @@ const httpsUrl = (v: unknown) => {
   try { const u = new URL(v); return u.protocol === "https:" ? u.href : null; } catch { return null; }
 };
 
-async function one(instance: string, url: string, quality: CobaltQuality, fetcher: Fetcher): Promise<CobaltResult | "retry"> {
-  let r: Response;
-  try {
-    r = await fetcher(instance, {
-      method: "POST", cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
-      // H.264 in MP4 so the file plays everywhere, including iPhones.
-      body: JSON.stringify({ url, videoQuality: quality, youtubeVideoCodec: "h264", filenameStyle: "basic", downloadMode: "auto" }),
-    });
-  } catch { return "retry"; }
+// A hiccup (connection reset, DNS blip, HTTP 429 or 5xx) is retried on the same instance, like Social_Media_Downloader's
+// withRetry: up to 2 more tries, waiting about 0.4 s and then 0.9 s. A timeout is not retried (the instance is slow, so the
+// next one is tried instead, which keeps the whole check inside the route's time limit), and neither is a 4xx answer
+// such as "private video".
+export const RETRIES = 2;
+const transientStatus = (s: number) => s === 429 || s >= 500;
+const isTimeout = (e: unknown) => e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+async function post(instance: string, init: RequestInit, fetcher: Fetcher, wait: (ms: number) => Promise<void>): Promise<Response | null> {
+  for (let attempt = 0; ; attempt++) {
+    let r: Response | null = null;
+    try { r = await fetcher(instance, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) }); }
+    catch (e) { if (isTimeout(e)) return null; }
+    if (r && !transientStatus(r.status)) return r;
+    if (attempt >= RETRIES) return r;
+    await wait(Math.round(400 * Math.pow(2.2, attempt)));
+  }
+}
+const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
+
+async function one(instance: string, url: string, quality: CobaltQuality, fetcher: Fetcher, wait = sleep): Promise<CobaltResult | "retry"> {
+  const r = await post(instance, {
+    method: "POST", cache: "no-store",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    // H.264 in MP4 so the file plays everywhere, including iPhones.
+    body: JSON.stringify({ url, videoQuality: quality, youtubeVideoCodec: "h264", filenameStyle: "basic", downloadMode: "auto" }),
+  }, fetcher, wait);
+  if (!r) return "retry";
   const j = await r.json().catch(() => null) as { status?: string; url?: string; filename?: string; error?: { code?: string }; picker?: Array<{ type?: string; url?: string }> } | null;
   if (!j) return "retry";
   if (j.status === "tunnel" || j.status === "redirect") {
@@ -47,12 +64,12 @@ async function one(instance: string, url: string, quality: CobaltQuality, fetche
   return GONE.test(code) ? { ok: false, gone: true } : "retry";
 }
 
-// Tries each instance in turn until one returns a file. Returns { ok: false, gone: true } only when an instance said the post
+// Tries each instance in turn (with the hiccup retries above) until one returns a file. Returns { ok: false, gone: true } only when an instance said the post
 // itself is unavailable and no other instance could fetch it either.
-export async function cobalt(url: string, quality: CobaltQuality = "720", fetcher: Fetcher = fetch, instances = COBALT_INSTANCES): Promise<CobaltResult> {
+export async function cobalt(url: string, quality: CobaltQuality = "720", fetcher: Fetcher = fetch, instances = COBALT_INSTANCES, wait = sleep): Promise<CobaltResult> {
   let gone = false;
   for (const instance of instances) {
-    const r = await one(instance, url, quality, fetcher);
+    const r = await one(instance, url, quality, fetcher, wait);
     if (r === "retry") continue;
     if (r.ok) return r;
     gone = true;
