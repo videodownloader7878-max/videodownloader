@@ -8,7 +8,7 @@ import http from "node:http";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const out = mkdtempSync(join(tmpdir(), "dl-"));
-for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts", "lib/social/facebook.ts"]) {
+for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts", "lib/social/facebook.ts", "lib/social/youtube.ts"]) {
   const js = ts.transpileModule(readFileSync(f, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
   mkdirSync(dirname(join(out, f)), { recursive: true }); writeFileSync(join(out, f.replace(/\.ts$/, ".js")), js);
 }
@@ -216,5 +216,55 @@ await ok("facebook: short share links (/share/v/…) resolve; requests carry bro
 });
 await ok("authorized downloader points Facebook links to the Facebook Downloader", async () => {
   const r = await checkSource("https://www.facebook.com/watch/?v=1", true); assert.equal(r.permission, "NOT_SUPPORTED"); assert.match(r.reason, /facebook-downloader/);
+});
+// YouTube downloads (stock yt-dlp, no cookies / PO tokens / android_vr / impersonation).
+const yt = L("lib/social/youtube.js");
+const gv = (n) => `https://rr1---sn-abc.googlevideo.com/videoplayback?id=${n}`;
+const rawInfo = (over = {}) => ({ id: "aaaaaaaaaaa", title: "Test <b>video</b>", thumbnail: "https://i.ytimg.com/vi/a/hq.jpg", duration: 200, formats: [
+  { format_id: "18", url: gv(18), protocol: "https", ext: "mp4", vcodec: "avc1.42001E", acodec: "mp4a.40.2", height: 360, filesize: 1000 },
+  { format_id: "136", url: gv(136), protocol: "https", ext: "mp4", vcodec: "avc1.4d401f", acodec: "none", height: 720, filesize: 5000 },
+  { format_id: "137", url: gv(137), protocol: "https", ext: "mp4", vcodec: "avc1.640028", acodec: "none", height: 1080, filesize: 9000 },
+  { format_id: "398", url: gv(398), protocol: "https", ext: "mp4", vcodec: "av01.0.05M.08", acodec: "none", height: 720, filesize: 3000 },
+  { format_id: "140", url: gv(140), protocol: "https", ext: "m4a", vcodec: "none", acodec: "mp4a.40.2", filesize: 700 },
+  { format_id: "251", url: gv(251), protocol: "https", ext: "webm", vcodec: "none", acodec: "opus", filesize: 600 },
+  { format_id: "hls", url: "https://manifest.googlevideo.com/x.m3u8", protocol: "m3u8_native", ext: "mp4", vcodec: "avc1", acodec: "mp4a", height: 1080 },
+  { format_id: "evil", url: "https://evil.example/video.mp4", protocol: "https", ext: "mp4", vcodec: "avc1", acodec: "mp4a", height: 2160 },
+], ...over });
+await ok("youtube: video IDs come from watch, youtu.be, Shorts, embed and live links only", () => {
+  for (const [u, id] of [["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1", "dQw4w9WgXcQ"], ["https://youtu.be/dQw4w9WgXcQ?si=x", "dQw4w9WgXcQ"], ["https://m.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"],
+    ["https://www.youtube.com/shorts/3OJYzbkP8Vo", "3OJYzbkP8Vo"], ["https://music.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"], ["https://www.youtube.com/live/abcdefghijk", "abcdefghijk"]]) assert.equal(yt.youtubeVideoId(new URL(u)), id, u);
+  for (const u of ["https://www.youtube.com/@YouTube", "https://www.youtube.com/playlist?list=PL1", "https://www.youtube.com/watch?v=short", "https://evil.example/watch?v=dQw4w9WgXcQ"]) assert.equal(yt.youtubeVideoId(new URL(u)), null, u);
+});
+await ok("youtube: yt-dlp runs without cookies, without android_vr, with Node as the JS runtime", () => {
+  const a = yt.ytDlpArgs("dQw4w9WgXcQ").join(" ");
+  assert.match(a, /--no-cookies/); assert.match(a, /player_client=default,-android_vr/); assert.match(a, /--js-runtimes node:/); assert.match(a, /--no-config/);
+  assert.doesNotMatch(a, /cookies-from-browser|--cookies |po_token|impersonate|--proxy/);
+});
+await ok("youtube: picks H.264+AAC MP4 only, on googlevideo.com only (720p merge + single file)", () => {
+  const b = yt.pickFormats(rawInfo());
+  assert.equal(b["360"].video.url, gv(18)); assert.equal(b["720"].video.url, gv(136)); assert.equal(b["720"].audio.url, gv(140));
+  assert.equal(b["720"].video.height, 720, "never above 720p, never AV1/VP9");
+  const onlyEvil = yt.pickFormats(rawInfo({ formats: rawInfo().formats.filter((f) => f.format_id === "evil" || f.format_id === "hls") }));
+  assert.equal(onlyEvil["360"], null); assert.equal(onlyEvil["720"], null);
+  const short = yt.pickFormats({ formats: [
+    { url: gv(1), protocol: "https", ext: "mp4", vcodec: "avc1", acodec: "mp4a.40.2", width: 360, height: 640 },
+    { url: gv(2), protocol: "https", ext: "mp4", vcodec: "avc1", acodec: "none", width: 720, height: 1280 },
+    { url: gv(3), protocol: "https", ext: "mp4", vcodec: "avc1", acodec: "none", width: 1080, height: 1920 },
+    { url: gv(4), protocol: "https", ext: "m4a", vcodec: "none", acodec: "mp4a.40.2" }] });
+  assert.equal(short["360"].video.height, 360, "vertical Short labelled by its short side"); assert.equal(short["720"].video.url, gv(2), "720p HD offered for Shorts, never 1080x1920");
+  const noHd = yt.pickFormats(rawInfo({ formats: rawInfo().formats.filter((f) => f.format_id === "18") }));
+  assert.equal(noHd["720"], null); assert.ok(noHd["360"]);
+});
+await ok("youtube: bot checks, unavailable, live and long videos give clear messages", async () => {
+  const run = (code, stdout, stderr = "") => async () => ({ code, stdout, stderr });
+  assert.equal((await yt.getYouTubeInfo("bbbbbbbbbbb", run(1, "", "ERROR: [youtube] x: Sign in to confirm you’re not a bot"))).reason, yt.BOT_CHECK);
+  assert.equal((await yt.getYouTubeInfo("ccccccccccc", run(1, "", "ERROR: [youtube] x: Video unavailable. This video is private"))).reason, yt.UNAVAILABLE);
+  assert.equal((await yt.getYouTubeInfo("ddddddddddd", run(0, JSON.stringify(rawInfo({ is_live: true }))))).reason, yt.LIVE);
+  assert.equal((await yt.getYouTubeInfo("eeeeeeeeeee", run(0, JSON.stringify(rawInfo({ duration: 4000 }))))).reason, yt.TOO_LONG);
+  assert.equal((await yt.getYouTubeInfo("fffffffffff", run(0, JSON.stringify(rawInfo({ formats: [] }))))).reason, yt.NO_FORMAT);
+  assert.equal((await yt.getYouTubeInfo("ggggggggggg", run(null, "", "timed out"))).reason, yt.TEMPORARY);
+  const good = await yt.getYouTubeInfo("hhhhhhhhhhh", run(0, JSON.stringify(rawInfo())));
+  assert.equal(good.ok, true); assert.equal(good.info.title, "Test <b>video</b>"); assert.ok(good.info.best["720"]);
+  assert.equal((await yt.getYouTubeInfo("bad id!", run(0, "{}"))).ok, false, "invalid IDs never reach yt-dlp");
 });
 console.log(`\n${n} test groups passed${process.exitCode ? ", SOME FAILED" : ""}`);
