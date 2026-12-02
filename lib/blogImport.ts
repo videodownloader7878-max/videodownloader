@@ -88,9 +88,17 @@ export function parseWordHtml(html: string, opts: { firstImageUrl?: string } = {
   const found: string[] = [], filled: string[] = [], warnings: string[] = [];
   const blocks = splitBlocks(html); const raw: Partial<Record<Key, string>> = {};
   let i = 0, current: Key | null = null, wantValue = false; let lead: Block | null = null;
+  // If a "Content:" / "---" marker exists near the top, everything above it is instructions: unknown lines are skipped, not treated as the article.
+  const markerAt = blocks.slice(0, 40).findIndex((b) => b.tag === "hr" || (b.text && (MARKER.test(b.text) || RULE.test(b.text))));
   const put = (k: Key, v: string) => { raw[k] = (raw[k] ? raw[k] + "\n" : "") + v; };
   for (; i < blocks.length; i++) {
     const b = blocks[i];
+    const inMeta = markerAt >= 0 && i < markerAt;
+    if (inMeta && b.text && !(b.tag === "h1" && !lead && current === null)) {
+      const mm = b.text.match(/^\s*([A-Za-z][A-Za-z0-9 \/&.\-]{0,38}?)\s*[:：]\s*([\s\S]*)$/); const nk0 = mm ? norm(mm[1]) : "";
+      const k0 = mm ? (ALIASES[nk0] ?? ALIASES[nk0.replace(/(url|link)$/, "")]) : undefined;
+      if (!k0 && !(current && (wantValue || MULTI.has(current)))) { warnings.push(`Instruction line not recognised and skipped: “${b.text.slice(0, 50)}”`); continue; }
+    }
     if (b.tag === "h1" && b.text && !lead && current === null && !MARKER.test(b.text)) { lead = b; continue; }
     if (/^h[1-6]$/.test(b.tag) && (b.text.length > 0)) { if (!MARKER.test(b.text)) break; i++; break; }
     if (b.tag === "hr" || (b.text && RULE.test(b.text)) ) { i++; break; }
@@ -100,7 +108,7 @@ export function parseWordHtml(html: string, opts: { firstImageUrl?: string } = {
     const isList = b.tag === "ul" || b.tag === "ol";
     if (isList) { if (current && (MULTI.has(current) || wantValue)) { put(current, b.text); wantValue = false; continue; } break; }
     const m = b.text.match(/^\s*([A-Za-z][A-Za-z0-9 \/&.\-]{0,38}?)\s*[:：]\s*([\s\S]*)$/);
-    const key = m ? ALIASES[norm(m[1])] : undefined;
+    const nk = m ? norm(m[1]) : ""; const key = m ? (ALIASES[nk] ?? ALIASES[nk.replace(/(url|link)$/, "")]) : undefined;
     if (key) { current = key; wantValue = !m![2].trim(); if (m![2].trim()) put(key, m![2].trim()); continue; }
     if (current && (wantValue || MULTI.has(current))) { put(current, b.text); wantValue = false; continue; }
     break;
