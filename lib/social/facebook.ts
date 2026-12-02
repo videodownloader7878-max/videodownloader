@@ -91,7 +91,9 @@ export async function fetchFacebookVideo(input: URL, fetcher: Fetcher = fetch): 
       if (url.protocol !== "https:" || !FB_PAGE_HOST.test(url.hostname) || url.username || url.password || url.port) return { ok: false, reason: "That link doesn't lead to a Facebook video." };
       if (isLoginWall(url)) return { ok: false, reason: NOT_PUBLIC };
       res = await fetcher(url.href, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(8000),
-        headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document" } });
+        // Same headers a browser sends when a link is opened directly. Facebook answers short share links
+        // (/share/v/…, /share/r/…) with 400 unless Sec-Fetch-Site is present.
+        headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document", "Sec-Fetch-Site": "none" } });
       const loc = res.headers.get("location");
       if (res.status >= 300 && res.status < 400 && loc) { url = new URL(loc, url); continue; }
       break;
