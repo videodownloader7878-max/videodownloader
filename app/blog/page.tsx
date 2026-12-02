@@ -25,3 +25,4 @@ export default async function Blog({ searchParams }: { searchParams: { page?: st
     {pages > 1 && <div className="pager">{page > 1 ? <Link className="btn" href={`/blog?page=${page - 1}`}>← Newer</Link> : <span />}{page < pages && <Link className="btn" href={`/blog?page=${page + 1}`}>Older →</Link>}</div>}
   </main><Footer /></>);
 }
+
