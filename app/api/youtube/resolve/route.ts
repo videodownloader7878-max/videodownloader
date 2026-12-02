@@ -1,5 +1,9 @@
 // YouTube link check. Same contract and safeguards as /api/resolve, in its own function so the Facebook route stays
-// small and untouched. Download buttons point at /api/youtube/file, which only accepts a video ID and a quality.
+// small and untouched. Sources, in order:
+//   1. Cobalt (free public service; fetches YouTube on its own servers, so Vercel's blocked IP doesn't matter).
+//      Buttons point at /api/media, which redirects to a fresh Cobalt link; no bytes pass through Vercel.
+//   2. yt-dlp on this server (the original path). Buttons point at /api/youtube/file.
+//   3. YouTube's official embedded player, so the visitor can at least watch it, with the reason shown.
 import { NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { adapters, validateUrl } from "@/lib/adapters";
@@ -8,6 +12,8 @@ import { sameOrigin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getToolStatus, unavailableResponse } from "@/lib/toolStatus";
 import { getYouTubeInfo, youtubeVideoId, toolsInstalled, NOT_INSTALLED } from "@/lib/social/youtube";
+import { resolveYouTubeService } from "@/lib/social/services";
+import { resolveEmbed } from "@/lib/embed/providers";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -32,10 +38,26 @@ export async function POST(req: Request) {
     const visitor = createHash("sha256").update(`${ip}|${req.headers.get("user-agent") ?? ""}|${new Date().toISOString().slice(0, 10)}|${process.env.HASH_SALT ?? ""}`).digest("hex").slice(0, 32);
     await createAdminClient().from("usage_events").insert({ event_type: "tool_use", tool_slug: SLUG, path: `/${SLUG}`, visitor_hash: visitor });
   } catch { /* usage tracking is best-effort */ }
-  if (!toolsInstalled()) return NextResponse.json({ ...base, preview: null, limitation: NOT_INSTALLED, download: null }, { headers: { "Cache-Control": "no-store" } });
+  const headers = { "Cache-Control": "no-store" };
+
+  // oEmbed gives the title and says early if the video is removed or private; it runs alongside Cobalt.
+  const [svc, meta] = await Promise.all([resolveYouTubeService(id, req.url), resolveEmbed("youtube", new URL(`https://www.youtube.com/watch?v=${id}`))]);
+  const embed = meta.ok ? meta.embed : null;
+  if (svc.ok) {
+    const title = embed?.title ?? svc.download.title, thumbnail = embed?.thumbnail ?? svc.download.thumbnail;
+    return NextResponse.json({ ...base, preview: { title, author: embed?.author ?? null, thumbnail }, limitation: adapter.limitation,
+      download: { ...svc.download, title, thumbnail } }, { headers });
+  }
+  console.warn(`[youtube] cobalt failed for ${id} gone=${svc.gone}; trying yt-dlp`);
+  // Nothing to fall back to when the video itself is gone.
+  if (!meta.ok && svc.gone) return NextResponse.json({ ...base, preview: null, limitation: meta.reason, download: null }, { headers });
+  const fallback = (reason: string) => embed
+    ? NextResponse.json({ ...base, preview: null, limitation: reason, download: null, embed, notice: `Downloading isn’t possible for this video right now. ${reason} You can still watch it below.` }, { headers })
+    : NextResponse.json({ ...base, preview: null, limitation: reason, download: null }, { headers });
+  if (!toolsInstalled()) return fallback(NOT_INSTALLED);
 
   const r = await getYouTubeInfo(id);
-  if (!r.ok) return NextResponse.json({ ...base, preview: null, limitation: r.reason, download: null }, { headers: { "Cache-Control": "no-store" } });
+  if (!r.ok) return fallback(r.reason);
   const { info } = r;
   const sum = (a: number | null, b: number | null | undefined) => (a == null || b == null ? null : a + b);
   const options = (["720", "360"] as const).flatMap((q) => {
@@ -45,5 +67,5 @@ export async function POST(req: Request) {
     return [{ label: `${f.video.height ?? q}p`, url: new URL(`/api/youtube/file?id=${id}&q=${q}`, req.url).href, size: f.audio ? sum(f.video.size, f.audio.size) : f.video.size, format: "MP4" }];
   });
   return NextResponse.json({ ...base, preview: { title: info.title, author: null, thumbnail: info.thumbnail }, limitation: adapter.limitation,
-    download: { title: info.title, thumbnail: info.thumbnail, options, via: "server" } }, { headers: { "Cache-Control": "no-store" } });
+    download: { title: info.title, thumbnail: info.thumbnail, options, via: "server" } }, { headers });
 }

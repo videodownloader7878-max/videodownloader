@@ -6,9 +6,10 @@ import { sameOrigin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getToolStatus, unavailableResponse } from "@/lib/toolStatus";
 import { fetchFacebookVideo } from "@/lib/social/facebook";
-import { EMBED_SLUGS, resolveEmbed } from "@/lib/embed/providers";
+import { EMBED_SLUGS, resolveEmbed, instagramCode } from "@/lib/embed/providers";
+import { resolveInstagram, resolveTikTok } from "@/lib/social/services";
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
@@ -31,13 +32,23 @@ export async function POST(req: Request) {
     await createAdminClient().from("usage_events").insert({ event_type: "tool_use", tool_slug: slug, path: `/${slug}`, visitor_hash: visitor });
   } catch { /* usage tracking is best-effort */ }
 
-  // TikTok, Instagram: the platform’s official embedded player (watch only, no download; YouTube has real downloads). Tokenless,
-  // so it needs no admin setup; the admin "Enabled" switch above still turns each tool off.
+  // TikTok, Instagram: downloads through free public services (lib/social/services.ts: tikwm and Cobalt for TikTok, Cobalt and
+  // Instagram's embed page for Instagram). If none can fetch the video, the platform's official embedded player is shown so it
+  // can still be watched. No admin setup; the admin "Enabled" switch above still turns each tool off.
   const embedProvider = EMBED_SLUGS[slug];
   if (embedProvider) {
+    const svc = slug === "tiktok-downloader" ? await resolveTikTok(url.href, req.url) : await resolveInstagram(url.href, instagramCode(url), req.url);
+    if (svc.ok) {
+      const d = svc.download;
+      const preview = d.thumbnail || svc.author ? { title: d.title, author: svc.author, thumbnail: d.thumbnail } : null;
+      return NextResponse.json({ platform: adapter.platform, preview, limitation: adapter.limitation, alternatives: adapter.alternatives, download: d },
+        { headers: { "Cache-Control": "no-store" } });
+    }
+    console.warn(`[resolve] ${slug} download sources failed gone=${svc.gone}; showing the official player`);
     const e = await resolveEmbed(embedProvider, url);
     const preview = e.ok && e.embed.title ? { title: e.embed.title, author: e.embed.author, thumbnail: e.embed.thumbnail } : null;
-    return NextResponse.json({ platform: adapter.platform, preview, limitation: e.ok ? adapter.limitation : e.reason, alternatives: adapter.alternatives, embed: e.ok ? e.embed : null },
+    const notice = e.ok ? (svc.gone ? `This ${adapter.platform} video can’t be downloaded: it may be private or removed.` : `Downloading isn’t possible for this video right now. Please try again in a few minutes.`) + " You can still watch it below." : undefined;
+    return NextResponse.json({ platform: adapter.platform, preview, limitation: e.ok ? adapter.limitation : e.reason, alternatives: adapter.alternatives, embed: e.ok ? e.embed : null, notice },
       { headers: { "Cache-Control": "no-store" } });
   }
 
