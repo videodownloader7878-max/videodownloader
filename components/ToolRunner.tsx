@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { validateUrl } from "@/lib/adapters";
 import { UNAVAILABLE_EVENT } from "@/lib/toolMessages";
 import { downloadMedia, DownloadError, MAX_BLOB_BYTES, safeFilename } from "@/lib/download-utils";
+import EmbedPlayer from "@/components/EmbedPlayer";
+import { EMBED_SLUGS, type Embed } from "@/lib/embed/providers";
 type Option = { label: string; url: string; size: number | null; format: string };
 type Download = { title: string; thumbnail: string | null; options: Option[] };
-type Result = { platform: string; preview: { title: string; author: string | null; thumbnail: string | null } | null; limitation: string; alternatives: string[]; download?: Download | null };
+type Result = { platform: string; preview: { title: string; author: string | null; thumbnail: string | null } | null; limitation: string; alternatives: string[]; download?: Download | null; embed?: Embed | null };
 const fmtSize = (n: number | null) => (n == null ? "" : n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 export default function ToolClient({ slug, platform }: { slug: string; platform: string }) {
   const [value, setValue] = useState(""); const [busy, setBusy] = useState(false);
@@ -54,8 +56,11 @@ export default function ToolClient({ slug, platform }: { slug: string; platform:
             {saving === o.url ? "Saving…" : `⬇ Download ${o.label} · ${o.format}${o.size ? ` · ${fmtSize(o.size)}` : ""}`}</a>))}</div>
         {notice && <p className="warn" role="alert">{notice.text} {notice.url && <a href={notice.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>Open file</a>}</p>}
         <p className="cx-note" style={{ marginTop: 10 }}>The file downloads straight from {platform} to your device. If it opens in a player instead, use “Save video as…” (press and hold on a phone). Download only videos you own or have permission to use.</p>
-      </div>) : (<>
-        <div className="card"><h3>Download isn’t available for this link</h3><p style={{ margin: 0, fontSize: 14 }}>{res.limitation}</p></div>
+      </div>) : res.embed ? (<>
+        <EmbedPlayer embed={res.embed} />
+        <div className="card"><h3>Official ways to save or share</h3><ul>{res.alternatives.map((a) => <li key={a}>{a}</li>)}</ul></div>
+      </>) : (<>
+        <div className="card"><h3>{EMBED_SLUGS[slug] ? "This video can’t be shown" : "Download isn’t available for this link"}</h3><p style={{ margin: 0, fontSize: 14 }}>{res.limitation}</p></div>
         <div className="card"><h3>Official alternatives</h3><ul>{res.alternatives.map((a) => <li key={a}>{a}</li>)}</ul></div>
       </>)}
     </div>}

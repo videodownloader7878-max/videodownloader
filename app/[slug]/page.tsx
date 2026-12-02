@@ -11,6 +11,7 @@ import PageHead from "@/components/PageHead";
 import Link from "next/link";
 import { tools } from "@/lib/tools";
 import { adapters } from "@/lib/adapters";
+import { EMBED_SLUGS } from "@/lib/embed/providers";
 import { getSupabase } from "@/lib/supabase";
 import { clean } from "@/lib/sanitize";
 import AdSlot from "@/components/AdSlot";
@@ -44,7 +45,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const t = await loadTool(params.slug);
   if (t) {
     const name = t.row?.name ?? t.tool.name;
-    const description = t.seo?.meta_description ?? t.row?.description ?? (t.tool.slug === "facebook-downloader" ? "Download public Facebook videos and reels in HD or SD as MP4. Free, fast and no sign-up." : `${name}: check a link, see what the platform allows and find official alternatives.`);
+    const description = t.seo?.meta_description ?? t.row?.description ?? (t.tool.slug === "facebook-downloader" ? "Download public Facebook videos and reels in HD or SD as MP4. Free, fast and no sign-up." : EMBED_SLUGS[t.tool.slug] ? `Paste a ${adapters[t.tool.slug].platform} link and watch it in ${adapters[t.tool.slug].platform}’s official player. Free, no sign-up.` : `${name}: check a link, see what the platform allows and find official alternatives.`);
     return { title: t.seo?.seo_title ?? `${name} – MediaAura`, description, alternates: t.seo?.canonical_url ? { canonical: t.seo.canonical_url } : undefined, robots: robots(t.seo),
       openGraph: { title: t.seo?.og_title ?? name, description: t.seo?.og_description ?? description, images: t.seo?.og_image ? [t.seo.og_image] : undefined } };
   }
@@ -57,8 +58,8 @@ export default async function Slug({ params }: { params: { slug: string } }) {
   const t = await loadTool(params.slug);
   if (t) {
     const name = t.row?.name ?? t.tool.name;
-    const isMp3 = t.tool.slug === "video-to-mp3", isDirect = t.tool.slug === "authorized-video-downloader", isFb = t.tool.slug === "facebook-downloader";
-    const desc = t.row?.description ?? (isMp3 ? "Convert your own video or audio files to MP3 right in your browser." : isDirect ? "Download videos you own or are allowed to download, straight from the source to your device." : isFb ? "Download public Facebook videos and reels in HD or SD as MP4, free and without signing up." : `Paste a ${adapters[t.tool.slug].platform} link to check it and see what the platform officially allows.`);
+    const isMp3 = t.tool.slug === "video-to-mp3", isDirect = t.tool.slug === "authorized-video-downloader", isFb = t.tool.slug === "facebook-downloader", isEmbed = !!EMBED_SLUGS[t.tool.slug];
+    const desc = t.row?.description ?? (isMp3 ? "Convert your own video or audio files to MP3 right in your browser." : isDirect ? "Download videos you own or are allowed to download, straight from the source to your device." : isFb ? "Download public Facebook videos and reels in HD or SD as MP4, free and without signing up." : isEmbed ? `Paste a ${adapters[t.tool.slug].platform} link to watch it here in ${adapters[t.tool.slug].platform}’s official player. Watching only; downloads aren’t offered for ${adapters[t.tool.slug].platform}.` : `Paste a ${adapters[t.tool.slug].platform} link to check it and see what the platform officially allows.`);
     const platform = isMp3 || isDirect ? "" : adapters[t.tool.slug].platform;
     const steps = isDirect
       ? ["Paste the address of an Internet Archive or Wikimedia Commons item, or a direct link to a media file such as …/video.mp4.", "Tick the confirmation if the file is yours or you have permission, then press Check link.", "If a download is available, choose a format. Your browser downloads it straight from the source."]
@@ -66,6 +67,8 @@ export default async function Slug({ params }: { params: { slug: string } }) {
       ? ["Choose a video or audio file from your device.", "Confirm that you own it or have permission, then press Convert to MP3.", "Wait while it is processed in your browser, then download the MP3."]
       : isFb
       ? ["Open the public Facebook video or reel and copy its link (Share → Copy link).", "Paste it in the box and press Check link.", "Choose HD or SD and press Download. The MP4 is saved to your device."]
+      : isEmbed
+      ? [`Open the public ${platform} video and copy its link (Share → Copy link).`, "Paste it in the box and press Check link.", `Watch it in ${platform}’s official player, or open it on ${platform}.`]
       : [`Copy the link of a public post or video from ${platform}.`, "Paste it in the box and press Check link.", "Read the result: you’ll see the public preview where the platform provides one, and its official ways to save or share the content."];
     const note = isDirect
       ? "MediaAura never stores or relays the file. We only check the link and show what the source offers; the download goes from the source to your device. Downloads are offered when permission can be shown, such as a Creative Commons or public-domain license, or when you confirm you are authorised. YouTube, Facebook, Instagram, TikTok and X offer no official way to download other people’s videos, so their links are not supported and we point you to their official options instead."
@@ -73,8 +76,10 @@ export default async function Slug({ params }: { params: { slug: string } }) {
       ? "Only public Facebook videos can be downloaded. Private videos, videos shared with friends or groups, and anything that needs a login are not supported, and we never bypass logins or privacy settings. The file goes straight from Facebook to your device; MediaAura does not store it. Please download only videos you own or have permission to use, and respect the creator’s rights."
       : isMp3
       ? "Your file is converted on your own device and is never uploaded to our servers. Files up to 300 MB are supported, and larger files can take a few minutes depending on your device. Only convert files you own or have permission to use."
+      : isEmbed
+      ? `The video plays in ${platform}’s own embedded player and streams straight from ${platform}; MediaAura does not download, store or relay it. ${platform} doesn’t offer a public, permitted way to download other people’s videos, so no MP4 download is offered. Private, removed, age-restricted or region-blocked videos, and videos whose owner turned off embedding, can’t be shown here; open them on ${platform} instead. When the player loads, ${platform} may set its own cookies under its privacy policy.`
       : `Links are checked on our server and, where ${platform} allows it, a public preview is shown. MediaAura does not host or download content from ${platform}. Please respect the creator’s rights and the platform’s terms, and use the official options shown in the result.`;
-    return (<><Header /><main className="wrap toolpage cx"><PageHead badge={isMp3 ? "Free converter" : isDirect ? "Authorized downloads" : isFb ? "Free downloader" : "Free tool"} title={name}>{desc}</PageHead>
+    return (<><Header /><main className="wrap toolpage cx"><PageHead badge={isMp3 ? "Free converter" : isDirect ? "Authorized downloads" : isFb ? "Free downloader" : isEmbed ? "Official player" : "Free tool"} title={name}>{desc}</PageHead>
       <ToolGate slug={t.tool.slug} initial={{ enabled: t.row ? t.row.is_enabled !== false : true, message: t.row?.maintenance_message ?? null }}>
         {isMp3 ? <Mp3Converter /> : isDirect ? <DirectDownloader /> : <ToolClient slug={t.tool.slug} platform={platform} />}
       </ToolGate>
