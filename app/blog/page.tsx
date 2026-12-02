@@ -68,3 +68,4 @@ export default async function Blog({ searchParams }: { searchParams: { page?: st
     </div>}
   </main><Footer /></>);
 }
+
