@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     await createAdminClient().from("usage_events").insert({ event_type: "tool_use", tool_slug: slug, path: `/${slug}`, visitor_hash: visitor });
   } catch { /* usage tracking is best-effort */ }
 
-  // YouTube, TikTok, Instagram: the platform's official embedded player (watch only, no download). Free and tokenless,
+  // TikTok, Instagram: the platform’s official embedded player (watch only, no download; YouTube has real downloads). Tokenless,
   // so it needs no admin setup; the admin "Enabled" switch above still turns each tool off.
   const embedProvider = EMBED_SLUGS[slug];
   if (embedProvider) {
