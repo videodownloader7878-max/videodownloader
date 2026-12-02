@@ -6,6 +6,7 @@ import { sameOrigin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getToolStatus, unavailableResponse } from "@/lib/toolStatus";
 import { fetchFacebookVideo } from "@/lib/social/facebook";
+import { EMBED_SLUGS, resolveEmbed } from "@/lib/embed/providers";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 export async function POST(req: Request) {
@@ -29,6 +30,16 @@ export async function POST(req: Request) {
     const visitor = createHash("sha256").update(`${ip}|${req.headers.get("user-agent") ?? ""}|${new Date().toISOString().slice(0, 10)}|${process.env.HASH_SALT ?? ""}`).digest("hex").slice(0, 32);
     await createAdminClient().from("usage_events").insert({ event_type: "tool_use", tool_slug: slug, path: `/${slug}`, visitor_hash: visitor });
   } catch { /* usage tracking is best-effort */ }
+
+  // TikTok, Instagram: the platform’s official embedded player (watch only, no download; YouTube has real downloads). Tokenless,
+  // so it needs no admin setup; the admin "Enabled" switch above still turns each tool off.
+  const embedProvider = EMBED_SLUGS[slug];
+  if (embedProvider) {
+    const e = await resolveEmbed(embedProvider, url);
+    const preview = e.ok && e.embed.title ? { title: e.embed.title, author: e.embed.author, thumbnail: e.embed.thumbnail } : null;
+    return NextResponse.json({ platform: adapter.platform, preview, limitation: e.ok ? adapter.limitation : e.reason, alternatives: adapter.alternatives, embed: e.ok ? e.embed : null },
+      { headers: { "Cache-Control": "no-store" } });
+  }
 
   let preview: { title: string; author: string | null; thumbnail: string | null } | null = null;
   if (status === "verified" && adapter.oembed) {

@@ -8,7 +8,7 @@ import http from "node:http";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const out = mkdtempSync(join(tmpdir(), "dl-"));
-for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts", "lib/social/facebook.ts", "lib/social/youtube.ts"]) {
+for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts", "lib/social/facebook.ts", "lib/social/youtube.ts", "lib/embed/providers.ts"]) {
   const js = ts.transpileModule(readFileSync(f, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
   mkdirSync(dirname(join(out, f)), { recursive: true }); writeFileSync(join(out, f.replace(/\.ts$/, ".js")), js);
 }
@@ -216,6 +216,71 @@ await ok("facebook: short share links (/share/v/…) resolve; requests carry bro
 });
 await ok("authorized downloader points Facebook links to the Facebook Downloader", async () => {
   const r = await checkSource("https://www.facebook.com/watch/?v=1", true); assert.equal(r.permission, "NOT_SUPPORTED"); assert.match(r.reason, /facebook-downloader/);
+});
+// Official embedded players (YouTube, TikTok, Instagram): watch only, never a download link, never platform HTML.
+const { youtubeId, tiktokId, instagramCode, resolveEmbed, EMBED_HOSTS, EMBED_SLUGS, GONE, NOT_EMBEDDABLE } = L("lib/embed/providers.js");
+const json = (o, status = 200) => ({ status, body: JSON.stringify(o), headers: { "content-type": "application/json" } });
+await ok("embed: YouTube IDs are read from every official link shape and nothing else", () => {
+  for (const [u, id] of [["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5", "dQw4w9WgXcQ"], ["https://youtu.be/dQw4w9WgXcQ?si=x", "dQw4w9WgXcQ"], ["https://m.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"],
+    ["https://www.youtube.com/shorts/abcdefghijk", "abcdefghijk"], ["https://www.youtube.com/embed/abc-efg_ijk", "abc-efg_ijk"], ["https://www.youtube.com/live/abcdefghijk", "abcdefghijk"]]) assert.equal(youtubeId(new URL(u)), id, u);
+  for (const u of ["https://www.youtube.com/", "https://www.youtube.com/watch?v=short", "https://www.youtube.com/@channel", "https://www.youtube.com/watch?v=<script>xx", "https://www.youtube.com/playlist?list=PL1"]) assert.equal(youtubeId(new URL(u)), null, u);
+});
+await ok("embed: TikTok IDs and Instagram shortcodes are parsed strictly", () => {
+  assert.equal(tiktokId(new URL("https://www.tiktok.com/@tiktok/video/7106594312292453675?lang=en")), "7106594312292453675");
+  assert.equal(tiktokId(new URL("https://www.tiktok.com/@a/photo/7106594312292453675")), "7106594312292453675");
+  for (const u of ["https://www.tiktok.com/@tiktok", "https://www.tiktok.com/@a/video/abc", "https://www.tiktok.com/"]) assert.equal(tiktokId(new URL(u)), null, u);
+  assert.deepEqual(instagramCode(new URL("https://www.instagram.com/reel/DgLBIFYxY4O/?igsh=x")), { kind: "reel", code: "DgLBIFYxY4O" });
+  assert.deepEqual(instagramCode(new URL("https://www.instagram.com/instagram/reel/DgLBIFYxY4O/")), { kind: "reel", code: "DgLBIFYxY4O" });
+  assert.deepEqual(instagramCode(new URL("https://www.instagram.com/p/DgLBIFYxY4O/")), { kind: "p", code: "DgLBIFYxY4O" });
+  for (const u of ["https://www.instagram.com/instagram/", "https://www.instagram.com/stories/a/1/", "https://www.instagram.com/explore/"]) assert.equal(instagramCode(new URL(u)), null, u);
+});
+await ok("embed: YouTube uses youtube-nocookie, keeps only text metadata and maps unavailable videos", async () => {
+  const f = stubFetch((u) => u.includes("youtube.com/oembed") ? json({ title: "A title", author_name: "Someone", thumbnail_url: "https://i.ytimg.com/vi/x/hq.jpg", html: "<iframe src=evil></iframe><script>x</script>" }) : { status: 500 });
+  const r = await resolveEmbed("youtube", new URL("https://www.youtube.com/watch?v=aaaaaaaaaaa"), f);
+  assert.equal(r.ok, true); assert.equal(r.embed.src, "https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?rel=0");
+  assert.equal(r.embed.title, "A title"); assert.equal(r.embed.thumbnail, "https://i.ytimg.com/vi/x/hq.jpg"); assert.ok(!JSON.stringify(r).includes("<"), "no HTML passes through");
+  const badThumb = await resolveEmbed("youtube", new URL("https://www.youtube.com/watch?v=bbbbbbbbbbb"), stubFetch(() => json({ title: "t", thumbnail_url: "http://evil.example/x.jpg" })));
+  assert.equal(badThumb.embed.thumbnail, null);
+  assert.equal((await resolveEmbed("youtube", new URL("https://www.youtube.com/watch?v=ccccccccccc"), stubFetch(() => ({ status: 401 })))).reason, NOT_EMBEDDABLE);
+  assert.equal((await resolveEmbed("youtube", new URL("https://www.youtube.com/watch?v=ddddddddddd"), stubFetch(() => ({ status: 404 })))).reason, GONE);
+  const down = await resolveEmbed("youtube", new URL("https://www.youtube.com/watch?v=eeeeeeeeeee"), stubFetch(() => new Error("timeout")));
+  assert.equal(down.ok, true, "an oEmbed outage still shows the official player");
+  assert.equal((await resolveEmbed("youtube", new URL("https://www.youtube.com/@channel"), stubFetch(() => ({ status: 500 })))).ok, false);
+});
+await ok("embed: TikTok uses the Embed Player and short links follow TikTok-only redirects", async () => {
+  const direct = await resolveEmbed("tiktok", new URL("https://www.tiktok.com/@tiktok/video/7106594312292453675"), stubFetch(() => { throw new Error("no request expected"); }));
+  assert.equal(direct.embed.src, "https://www.tiktok.com/player/v1/7106594312292453675?rel=0");
+  const short = await resolveEmbed("tiktok", new URL("https://vm.tiktok.com/ZMabc123/"), stubFetch((u) => u.startsWith("https://vm.tiktok.com/") ? { status: 301, headers: { location: "https://www.tiktok.com/@a/video/7000000000000000001?x=1" } } : { status: 500 }));
+  assert.equal(short.embed.src, "https://www.tiktok.com/player/v1/7000000000000000001?rel=0");
+  const offsite = await resolveEmbed("tiktok", new URL("https://vm.tiktok.com/ZMoff/"), stubFetch(() => ({ status: 302, headers: { location: "https://evil.example/@a/video/7000000000000000001" } })));
+  assert.equal(offsite.ok, false);
+  const home = await resolveEmbed("tiktok", new URL("https://vm.tiktok.com/ZMhome/"), stubFetch(() => ({ status: 302, headers: { location: "https://www.tiktok.com/?_r=1" } })));
+  assert.equal(home.ok, false);
+});
+await ok("embed: Instagram uses tokenless oEmbed only to spot missing posts", async () => {
+  let called = "";
+  const r = await resolveEmbed("instagram", new URL("https://www.instagram.com/reel/AbCdEfGhIjK/"), stubFetch((u) => { called = u; return json({ version: "1.0", html: "<blockquote>x</blockquote><script src=//evil></script>" }); }));
+  assert.equal(r.embed.src, "https://www.instagram.com/reel/AbCdEfGhIjK/embed/"); assert.ok(!called.includes("access_token")); assert.ok(called.startsWith("https://graph.facebook.com/instagram_oembed?url="));
+  assert.ok(!JSON.stringify(r).includes("<"), "no HTML passes through");
+  const gone = await resolveEmbed("instagram", new URL("https://www.instagram.com/p/ZZZZZZZZZZZ/"), stubFetch(() => json({ error: { code: 24 } }, 400)));
+  assert.equal(gone.reason, GONE);
+  const busy = await resolveEmbed("instagram", new URL("https://www.instagram.com/p/YYYYYYYYYYY/"), stubFetch(() => json({ error: { code: 4 } }, 429)));
+  assert.equal(busy.ok, true, "rate limit still shows the official player");
+  assert.equal((await resolveEmbed("instagram", new URL("https://www.instagram.com/instagram/"), stubFetch(() => ({ status: 500 })))).ok, false);
+});
+await ok("embed: every player address is on an official host and only TikTok and Instagram use it", async () => {
+  const yt = await resolveEmbed("youtube", new URL("https://youtu.be/fffffffffff"), stubFetch(() => json({})));
+  const tt = await resolveEmbed("tiktok", new URL("https://www.tiktok.com/@a/video/7000000000000000002"), stubFetch(() => json({})));
+  const ig = await resolveEmbed("instagram", new URL("https://www.instagram.com/p/XXXXXXXXXXX/"), stubFetch(() => json({})));
+  for (const r of [yt, tt, ig]) { const u = new URL(r.embed.src); assert.equal(u.protocol, "https:"); assert.ok(EMBED_HOSTS.includes(u.hostname), u.hostname); assert.ok(!("download" in r.embed)); }
+  assert.deepEqual(Object.keys(EMBED_SLUGS).sort(), ["instagram-downloader", "tiktok-downloader"], "YouTube has real downloads, not a player");
+  assert.ok(!("facebook-downloader" in EMBED_SLUGS), "Facebook keeps its downloader");
+});
+await ok("authorized downloader points YouTube to its downloader and TikTok/Instagram to the official player pages", async () => {
+  const yt = await checkSource("https://www.youtube.com/watch?v=abc", true); assert.match(yt.reason, /YouTube Downloader \(\/youtube-downloader\)/); assert.equal(yt.options.length, 0);
+  for (const [u, slug] of [["https://www.tiktok.com/@a/video/1", "tiktok-downloader"], ["https://www.instagram.com/reel/x/", "instagram-downloader"]]) {
+    const r = await checkSource(u, true); assert.equal(r.permission, "NOT_SUPPORTED"); assert.ok(r.reason.includes(`/${slug}`), r.reason); assert.equal(r.options.length, 0);
+  }
 });
 // YouTube downloads (stock yt-dlp, no cookies / PO tokens / android_vr / impersonation).
 const yt = L("lib/social/youtube.js");

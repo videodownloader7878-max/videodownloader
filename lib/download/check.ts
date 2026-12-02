@@ -1,6 +1,7 @@
 import { identifySource, MEDIA_EXT } from "./sources";
 import { classifyLicense, type License } from "./license";
 import { adapters } from "../adapters";
+import { EMBED_SLUGS } from "../embed/providers";
 import { probe as realProbe, SafeFetchError } from "../net/safeFetch";
 
 export type Permission = "AUTHORIZED" | "UNVERIFIED" | "NOT_SUPPORTED";
@@ -42,7 +43,7 @@ export async function checkSource(input: string, declared: boolean, deps: Deps =
   try {
     if (s.kind === "social") {
       const a = adapters[s.adapterSlug!];
-      const reason = s.adapterSlug === "facebook-downloader" ? "Facebook links are handled by our Facebook Downloader (/facebook-downloader), which downloads public Facebook videos." : a.limitation;
+      const reason = s.adapterSlug === "facebook-downloader" ? "Facebook links are handled by our Facebook Downloader (/facebook-downloader), which downloads public Facebook videos." : s.adapterSlug === "youtube-downloader" ? "YouTube links are handled by our YouTube Downloader (/youtube-downloader), which downloads public YouTube videos and Shorts." : EMBED_SLUGS[s.adapterSlug!] ? `${a.limitation} You can watch it in ${a.platform}’s official player on our ${a.platform} page (/${s.adapterSlug}).` : a.limitation;
       return blank({ permission: "NOT_SUPPORTED", kind: s.kind, platform: s.platform, reason, alternatives: a.alternatives });
     }
     if (s.kind === "blocked_cdn" || s.kind === "manifest") return blank({ permission: "NOT_SUPPORTED", kind: s.kind, platform: s.platform, reason: s.reason! });
