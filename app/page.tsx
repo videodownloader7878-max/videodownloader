@@ -36,7 +36,8 @@ export default async function Home() {
       </section>
       <section className="panel" id="tools" aria-labelledby="th">
         <span className="pill">{h.tools_pill}</span><h2 id="th">{h.tools_title}</h2><p className="sub">{h.tools_desc}</p>
-        <div className="grid">{tools.map((t) => (<a key={t.slug} className="tool" href={`/${t.slug}`}><span className="ic" style={{ background: t.bg }}>{t.glyph}</span><span>{t.name}</span><em>›</em></a>))}</div>
+        <div className="grid">{tools.slice(0, 8).map((t) => (<a key={t.slug} className="tool" href={`/${t.slug}`}><span className="ic" style={{ background: t.bg }}>{t.glyph}</span><span>{t.name}</span><em>›</em></a>))}</div>
+        <p style={{ textAlign: "center", margin: "18px 0 0" }}><a className="btn" href="/tools">View all tools →</a></p>
       </section>
       <AdSlot placement="homepage" />
       {(h.show_how || h.show_why) && <section className="lower" id="about" style={both ? undefined : { gridTemplateColumns: "1fr" }}>
