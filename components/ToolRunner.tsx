@@ -6,7 +6,7 @@ import { downloadMedia, DownloadError, MAX_BLOB_BYTES, safeFilename } from "@/li
 import EmbedPlayer from "@/components/EmbedPlayer";
 import { EMBED_SLUGS, type Embed } from "@/lib/embed/providers";
 type Option = { label: string; url: string; size: number | null; format: string };
-type Download = { title: string; thumbnail: string | null; options: Option[] };
+type Download = { title: string; thumbnail: string | null; options: Option[]; via?: "server" };
 type Result = { platform: string; preview: { title: string; author: string | null; thumbnail: string | null } | null; limitation: string; alternatives: string[]; download?: Download | null; embed?: Embed | null };
 const fmtSize = (n: number | null) => (n == null ? "" : n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 export default function ToolClient({ slug, platform }: { slug: string; platform: string }) {
@@ -19,7 +19,7 @@ export default function ToolClient({ slug, platform }: { slug: string; platform:
     if (!validateUrl(slug, input)) { setError(`Enter a full https:// link from ${platform}.`); return; }
     setBusy(true);
     try {
-      const r = await fetch("/api/resolve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, url: input }) });
+      const r = await fetch(slug === "youtube-downloader" ? "/api/youtube/resolve" : "/api/resolve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, url: input }) });
       const j = await r.json();
       if (r.status === 503 && j.unavailable) { setBusy(false); window.dispatchEvent(new CustomEvent(UNAVAILABLE_EVENT, { detail: { slug, message: j.message ?? null } })); return; }
       if (!r.ok) setError(j.error ?? "Something went wrong. Try again."); else setRes(j);
@@ -55,7 +55,7 @@ export default function ToolClient({ slug, platform }: { slug: string; platform:
           <a key={o.url} className="btn" href={o.url} download target="_blank" rel="noopener noreferrer" onClick={(e) => save(e, o, dl.title)} aria-busy={saving === o.url} style={{ justifyContent: "center" }}>
             {saving === o.url ? "Saving…" : `⬇ Download ${o.label} · ${o.format}${o.size ? ` · ${fmtSize(o.size)}` : ""}`}</a>))}</div>
         {notice && <p className="warn" role="alert">{notice.text} {notice.url && <a href={notice.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>Open file</a>}</p>}
-        <p className="cx-note" style={{ marginTop: 10 }}>The file downloads straight from {platform} to your device. If it opens in a player instead, use “Save video as…” (press and hold on a phone). Download only videos you own or have permission to use.</p>
+        <p className="cx-note" style={{ marginTop: 10 }}>{dl.via === "server" ? `The file is fetched from ${platform} and passed straight to your device; MediaAura doesn’t store it. HD files are prepared while they download, which can take a minute.` : `The file downloads straight from ${platform} to your device.`} If it opens in a player instead, use “Save video as…” (press and hold on a phone). Download only videos you own or have permission to use.</p>
       </div>) : res.embed ? (<>
         <EmbedPlayer embed={res.embed} />
         <div className="card"><h3>Official ways to save or share</h3><ul>{res.alternatives.map((a) => <li key={a}>{a}</li>)}</ul></div>

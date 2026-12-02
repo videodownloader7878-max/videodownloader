@@ -12,7 +12,8 @@ export type Embed = { provider: EmbedProvider; src: string; title: string | null
 export type EmbedResult = { ok: true; embed: Embed } | { ok: false; reason: string };
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
-export const EMBED_SLUGS: Record<string, EmbedProvider> = { "youtube-downloader": "youtube", "tiktok-downloader": "tiktok", "instagram-downloader": "instagram" };
+// YouTube is not listed: it has real MP4 downloads (lib/social/youtube.ts). The YouTube player code stays for reuse.
+export const EMBED_SLUGS: Record<string, EmbedProvider> = { "tiktok-downloader": "tiktok", "instagram-downloader": "instagram" };
 // The only hosts an embed may point to. The client checks this list again before rendering.
 export const EMBED_HOSTS = ["www.youtube-nocookie.com", "www.tiktok.com", "www.instagram.com"];
 

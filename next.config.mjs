@@ -8,4 +8,7 @@ const headers = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "Content-Security-Policy-Report-Only", value: csp },
 ];
-export default { experimental: { serverComponentsExternalPackages: ["mammoth"] }, async headers() { return [{ source: "/:path*", headers }]; } };
+// The yt-dlp and FFmpeg binaries (fetched at build time into ./bin) are attached only to the two YouTube routes.
+const youtubeTools = ["./bin/yt-dlp", "./bin/ffmpeg"];
+const youtubeCheck = ["./bin/yt-dlp"];
+export default { experimental: { serverComponentsExternalPackages: ["mammoth"], outputFileTracingIncludes: { "/api/youtube/resolve": youtubeCheck, "/api/youtube/file": youtubeTools } }, async headers() { return [{ source: "/:path*", headers }]; } };
