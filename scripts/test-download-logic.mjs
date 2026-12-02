@@ -8,7 +8,7 @@ import http from "node:http";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const out = mkdtempSync(join(tmpdir(), "dl-"));
-for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts", "lib/social/facebook.ts", "lib/social/youtube.ts", "lib/embed/providers.ts"]) {
+for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts", "lib/social/facebook.ts", "lib/social/youtube.ts", "lib/embed/providers.ts", "lib/social/cobalt.ts", "lib/social/tikwm.ts", "lib/social/instagram.ts", "lib/social/services.ts"]) {
   const js = ts.transpileModule(readFileSync(f, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
   mkdirSync(dirname(join(out, f)), { recursive: true }); writeFileSync(join(out, f.replace(/\.ts$/, ".js")), js);
 }
@@ -331,5 +331,69 @@ await ok("youtube: bot checks, unavailable, live and long videos give clear mess
   const good = await yt.getYouTubeInfo("hhhhhhhhhhh", run(0, JSON.stringify(rawInfo())));
   assert.equal(good.ok, true); assert.equal(good.info.title, "Test <b>video</b>"); assert.ok(good.info.best["720"]);
   assert.equal((await yt.getYouTubeInfo("bad id!", run(0, "{}"))).ok, false, "invalid IDs never reach yt-dlp");
+});
+
+// ---- Public download services (TikTok, Instagram, YouTube): fake answers, no network ----
+const cb = L("lib/social/cobalt.js"), tw = L("lib/social/tikwm.js"), igm = L("lib/social/instagram.js"), svc = L("lib/social/services.js");
+const jsonRes = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+await ok("cobalt: tries instances in order, skips broken ones, returns tunnel/redirect/picker links", async () => {
+  const seen = [];
+  const f = (answers) => async (inst, init) => { seen.push(inst); const a = answers[inst]; if (a instanceof Error) throw a; return jsonRes(a, a.status === "error" ? 400 : 200); };
+  const inst = ["https://a/", "https://b/", "https://c/"];
+  let r = await cb.cobalt("https://www.tiktok.com/@x/video/1", "720", f({ "https://a/": new Error("down"), "https://b/": { status: "error", error: { code: "error.api.fetch.empty" } }, "https://c/": { status: "tunnel", url: "https://c/tunnel?id=1", filename: "x.mp4" } }), inst);
+  assert.deepEqual(seen, inst); assert.equal(r.ok, true); assert.equal(r.kind, "tunnel"); assert.equal(r.url, "https://c/tunnel?id=1");
+  r = await cb.cobalt("u", "720", f({ "https://a/": { status: "redirect", url: "https://scontent.cdninstagram.com/v.mp4" } }), inst); assert.equal(r.kind, "redirect");
+  r = await cb.cobalt("u", "720", f({ "https://a/": { status: "picker", picker: [{ type: "photo", url: "https://p/1.jpg" }, { type: "video", url: "https://p/2.mp4" }] } }), inst); assert.equal(r.url, "https://p/2.mp4");
+  r = await cb.cobalt("u", "720", f({ "https://a/": { status: "tunnel", url: "http://insecure/x" }, "https://b/": { status: "tunnel", url: "javascript:alert(1)" }, "https://c/": { status: "error", error: { code: "error.api.content.video.private" } } }), inst);
+  assert.equal(r.ok, false); assert.equal(r.gone, true, "non-https links are never returned; a private video is reported as gone");
+  r = await cb.cobalt("u", "720", f({ "https://a/": new Error("x"), "https://b/": new Error("x"), "https://c/": new Error("x") }), inst); assert.deepEqual(r, { ok: false, gone: false });
+  let body; await cb.cobalt("https://youtu.be/x", "360", async (i, init) => { body = JSON.parse(init.body); return jsonRes({ status: "tunnel", url: "https://t/1" }); }, ["https://a/"]);
+  assert.equal(body.videoQuality, "360"); assert.equal(body.youtubeVideoCodec, "h264", "H.264 so files play everywhere");
+});
+await ok("tikwm: HD/SD links only on TikTok/tikwm hosts; slideshows and errors fall through", async () => {
+  const fx = (b) => async () => jsonRes(b);
+  let r = await tw.tikwm("u", fx({ code: 0, data: { title: "Frogs", play: "https://v19.tiktokcdn-us.com/a/sd.mp4", hdplay: "/video/media/hdplay/1.mp4", size: 100, hd_size: 200, author: { nickname: "TikTok" }, origin_cover: "https://p16.tiktokcdn-us.com/c.jpg" } }));
+  assert.equal(r.ok, true); assert.equal(r.video.hd, "https://www.tikwm.com/video/media/hdplay/1.mp4"); assert.equal(r.video.sd, "https://v19.tiktokcdn-us.com/a/sd.mp4"); assert.equal(r.video.hdSize, 200); assert.equal(r.video.author, "TikTok");
+  r = await tw.tikwm("u", fx({ code: 0, data: { play: "https://evil.example/x.mp4" } })); assert.equal(r.ok, false, "unknown hosts are refused");
+  r = await tw.tikwm("u", fx({ code: 0, data: { images: ["https://p16.tiktokcdn.com/1.jpg"], play: "https://v16.tiktokcdn.com/m.mp3" } })); assert.equal(r.ok, false, "photo slideshows are not videos");
+  r = await tw.tikwm("u", fx({ code: -1, msg: "Url parsing is failed! Please check url." })); assert.deepEqual(r, { ok: false, gone: true });
+  r = await tw.tikwm("u", async () => { throw new Error("down"); }); assert.deepEqual(r, { ok: false, gone: false });
+});
+await ok("instagram embed parser: contextJSON, shortcode_media, carousel, CDN-only links", async () => {
+  const media = { is_video: true, video_url: "https://scontent.cdninstagram.com/v/r.mp4", display_url: "https://scontent.cdninstagram.com/t.jpg", owner: { username: "nasa" }, edge_media_to_caption: { edges: [{ node: { text: "Launch\nday" } }] } };
+  const html1 = `<script>x({"contextJSON":${JSON.stringify(JSON.stringify({ gql_data: { shortcode_media: media } }))}})</script>`;
+  const v = igm.videoFromMedia(igm.extractMedia(html1)); assert.equal(v.url, media.video_url); assert.equal(v.title, "Launch day"); assert.equal(v.author, "@nasa");
+  const html2 = `<script>{"x":1,"shortcode_media":${JSON.stringify({ is_video: false, edge_sidecar_to_children: { edges: [{ node: { is_video: false } }, { node: { is_video: true, video_url: "https://x.fbcdn.net/2.mp4" } }] } })},"y":"}"}</script>`;
+  assert.equal(igm.videoFromMedia(igm.extractMedia(html2)).url, "https://x.fbcdn.net/2.mp4");
+  assert.equal(igm.videoFromMedia({ is_video: true, video_url: "https://evil.example/v.mp4" }), null);
+  assert.equal(igm.extractMedia("<html>login</html>"), null);
+  assert.equal(await igm.instagramEmbedVideo("reel", "abc", async () => new Response("<html>Log in</html>")), null);
+});
+await ok("services: TikTok races tikwm and Cobalt; Instagram falls back to the embed page; YouTube links go through /api/media", async () => {
+  const base = "https://site.example/api/resolve";
+  const never = () => new Promise(() => {});
+  const tk = { ok: true, video: { title: "T", author: "a", thumbnail: null, hd: "https://h/1.mp4", sd: "https://s/1.mp4", hdSize: 2, sdSize: 1 } };
+  let r = await svc.resolveTikTok("https://www.tiktok.com/@a/video/1", base, { tikwm: async () => tk, cobalt: never, instagram: never });
+  assert.deepEqual(r.download.options.map((o) => o.label), ["HD", "SD"], "tikwm wins without waiting for Cobalt");
+  r = await svc.resolveTikTok("https://www.tiktok.com/@a/video/1", base, { tikwm: async () => ({ ok: false, gone: false }), cobalt: async () => ({ ok: true, kind: "tunnel", url: "https://c/t", filename: null }), instagram: never });
+  const link = new URL(r.download.options[0].url); assert.equal(link.origin + link.pathname, "https://site.example/api/media"); assert.equal(link.searchParams.get("s"), "tiktok-downloader"); assert.equal(link.searchParams.get("q"), "max");
+  r = await svc.resolveTikTok("u", base, { tikwm: async () => ({ ok: false, gone: true }), cobalt: async () => ({ ok: false, gone: false }), instagram: never }); assert.deepEqual(r, { ok: false, gone: true });
+  r = await svc.resolveInstagram("https://www.instagram.com/reel/abc/", { kind: "reel", code: "abc" }, base, { tikwm: never, cobalt: async () => ({ ok: true, kind: "redirect", url: "https://scontent.cdninstagram.com/v.mp4", filename: null }), instagram: never });
+  assert.equal(r.download.options[0].url, "https://scontent.cdninstagram.com/v.mp4", "long-lived platform links are used directly");
+  r = await svc.resolveInstagram("https://www.instagram.com/reel/abc/", { kind: "reel", code: "abc" }, base, { tikwm: never, cobalt: async () => ({ ok: false, gone: false }), instagram: async () => ({ url: "https://scontent.cdninstagram.com/e.mp4", title: "E", author: "@e", thumbnail: null }) });
+  assert.equal(r.download.options[0].url, "https://scontent.cdninstagram.com/e.mp4"); assert.equal(r.author, "@e");
+  r = await svc.resolveYouTubeService("dQw4w9WgXcQ", base, { tikwm: never, instagram: never, cobalt: async () => ({ ok: true, kind: "tunnel", url: "https://c/t", filename: null }) });
+  assert.deepEqual(r.download.options.map((o) => [o.label, new URL(o.url).searchParams.get("q"), new URL(o.url).searchParams.get("u")]), [["720p", "720", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"], ["360p", "360", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"]]);
+});
+await ok("downloadMedia: assumes the given type only when the server sends none", async () => {
+  const saved = []; const oldFetch = globalThis.fetch, oldDoc = globalThis.document, oldURL = { c: URL.createObjectURL, r: URL.revokeObjectURL };
+  globalThis.document = { createElement: () => ({ click() { saved.push(this.download); }, remove() {} }), body: { appendChild() {} } };
+  URL.createObjectURL = () => "blob:x"; URL.revokeObjectURL = () => {};
+  try {
+    globalThis.fetch = async () => new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "" } });
+    await downloadMedia("https://c.example/t", "Clip HD", "video/mp4"); assert.equal(saved.pop(), "Clip HD.mp4");
+    globalThis.fetch = async () => new Response("<html>", { headers: { "content-type": "text/html" } });
+    await assert.rejects(() => downloadMedia("https://c.example/t", "Clip", "video/mp4"), (e) => e.reason === "type", "an HTML error page is never saved as a video");
+  } finally { globalThis.fetch = oldFetch; globalThis.document = oldDoc; URL.createObjectURL = oldURL.c; URL.revokeObjectURL = oldURL.r; }
 });
 console.log(`\n${n} test groups passed${process.exitCode ? ", SOME FAILED" : ""}`);

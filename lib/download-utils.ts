@@ -17,7 +17,8 @@ export function withExtension(name: string, contentType: string): string {
   return ext ? `${base}.${ext}` : base;
 }
 
-export async function downloadMedia(source: File | string, filename = "my-video"): Promise<void> {
+// `assumeType` is used only when the server sends no usable content type (empty or application/octet-stream).
+export async function downloadMedia(source: File | string, filename = "my-video", assumeType?: string): Promise<void> {
   let blob: Blob;
   if (source instanceof File) {
     blob = source;
@@ -29,7 +30,8 @@ export async function downloadMedia(source: File | string, filename = "my-video"
     try { response = await fetch(u.href, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" }); }
     catch { throw new DownloadError("This site doesn’t allow saving the file from here.", "cors"); }
     if (!response.ok) throw new DownloadError("Media could not be accessed.", "http");
-    const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    const sent = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    const type = assumeType && (!sent || sent === "application/octet-stream") ? assumeType : sent;
     if (!type.startsWith("video/") && !type.startsWith("audio/")) throw new DownloadError("The URL must point to a video or audio file.", "type");
     // Check the size BEFORE reading, and again while reading, so a huge file is never pulled into memory.
     const declared = Number(response.headers.get("content-length") || 0);
