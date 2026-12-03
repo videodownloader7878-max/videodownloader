@@ -4,7 +4,7 @@ import Footer from "@/components/SiteFooter";
 import PageHead from "@/components/PageHead";
 import { getSupabase } from "@/lib/supabase";
 import "./blog.css";
-export const metadata = { title: "Blog – MediaAura", description: "Tips, guides and news about video downloading and online tools." };
+export const metadata = { title: "Blog – VideoDownloaderZ", description: "Tips, guides and news about video downloading and online tools." };
 export const revalidate = 60;
 const PER = 9;
 const SELECT = "id,slug,title,excerpt,featured_image,published_at,reading_time,is_featured";
