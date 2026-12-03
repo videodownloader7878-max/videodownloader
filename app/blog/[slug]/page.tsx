@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   if (!d) return {};
   const { post, seo } = d;
   const description = seo?.meta_description ?? post.excerpt ?? undefined;
-  return { title: seo?.seo_title ?? `${post.title} – MediaAura`, description, alternates: seo?.canonical_url ? { canonical: seo.canonical_url } : undefined,
+  return { title: seo?.seo_title ?? `${post.title} – VideoDownloaderZ`, description, alternates: seo?.canonical_url ? { canonical: seo.canonical_url } : undefined,
     robots: { index: seo?.robots_index ?? true, follow: seo?.robots_follow ?? true },
     openGraph: { type: "article", title: seo?.og_title ?? post.title, description: seo?.og_description ?? description, images: seo?.og_image ?? post.featured_image ? [seo?.og_image ?? post.featured_image] : undefined, publishedTime: post.published_at, modifiedTime: post.updated_at } };
 }
