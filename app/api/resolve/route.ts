@@ -76,3 +76,4 @@ export async function POST(req: Request) {
   }
   return NextResponse.json({ platform: adapter.platform, preview, limitation: adapter.limitation, alternatives: adapter.alternatives });
 }
+
