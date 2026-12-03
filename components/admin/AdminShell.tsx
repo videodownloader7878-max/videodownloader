@@ -24,11 +24,11 @@ export default function AdminShell({ items, email, role, children }: { items: It
         <button type="button" className="a-burger" aria-label="Open menu" aria-expanded={open} aria-controls="a-sidebar" onClick={() => setOpen((v) => !v)}>
           <span /><span /><span />
         </button>
-        <span className="a-top-title"><span className="logo" style={{ width: 28, height: 28, borderRadius: 9 }}>▶</span> MediaAura Admin</span>
+        <span className="a-top-title"><span className="logo" style={{ width: 28, height: 28, borderRadius: 9 }}>▶</span> VideoDownloaderZ Admin</span>
       </header>
       <div className={`a-overlay${open ? " show" : ""}`} onClick={() => setOpen(false)} aria-hidden="true" />
       <aside id="a-sidebar" className={`a-side${open ? " open" : ""}`}>
-        <div className="a-brand"><span className="logo" style={{ width: 32, height: 32, borderRadius: 10 }}>▶</span> MediaAura Admin</div>
+        <div className="a-brand"><span className="logo" style={{ width: 32, height: 32, borderRadius: 10 }}>▶</span> VideoDownloaderZ Admin</div>
         <nav aria-label="Admin">
           {items.map((n) => (
             <Link key={n.href} className={`a-nav${n.built ? "" : " a-soon"}${active(n.href) ? " on" : ""}`} href={n.href} aria-current={active(n.href) ? "page" : undefined}>
