@@ -8,7 +8,7 @@ import http from "node:http";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const out = mkdtempSync(join(tmpdir(), "dl-"));
-for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts", "lib/social/facebook.ts", "lib/social/youtube.ts", "lib/embed/providers.ts", "lib/social/cobalt.ts", "lib/social/tikwm.ts", "lib/social/instagram.ts", "lib/social/services.ts"]) {
+for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts", "lib/social/facebook.ts", "lib/social/youtube.ts", "lib/embed/providers.ts", "lib/social/cobalt.ts", "lib/social/tikwm.ts", "lib/social/instagram.ts", "lib/social/twitter.ts", "lib/social/services.ts"]) {
   const js = ts.transpileModule(readFileSync(f, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
   mkdirSync(dirname(join(out, f)), { recursive: true }); writeFileSync(join(out, f.replace(/\.ts$/, ".js")), js);
 }
@@ -218,7 +218,7 @@ await ok("authorized downloader points Facebook links to the Facebook Downloader
   const r = await checkSource("https://www.facebook.com/watch/?v=1", true); assert.equal(r.permission, "NOT_SUPPORTED"); assert.match(r.reason, /facebook-downloader/);
 });
 // Official embedded players (YouTube, TikTok, Instagram): watch only, never a download link, never platform HTML.
-const { youtubeId, tiktokId, instagramCode, resolveEmbed, EMBED_HOSTS, EMBED_SLUGS, GONE, NOT_EMBEDDABLE } = L("lib/embed/providers.js");
+const { youtubeId, tiktokId, instagramCode, twitterId, resolveEmbed, EMBED_HOSTS, EMBED_SLUGS, GONE, NOT_EMBEDDABLE } = L("lib/embed/providers.js");
 const json = (o, status = 200) => ({ status, body: JSON.stringify(o), headers: { "content-type": "application/json" } });
 await ok("embed: YouTube IDs are read from every official link shape and nothing else", () => {
   for (const [u, id] of [["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5", "dQw4w9WgXcQ"], ["https://youtu.be/dQw4w9WgXcQ?si=x", "dQw4w9WgXcQ"], ["https://m.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"],
@@ -269,16 +269,19 @@ await ok("embed: Instagram uses tokenless oEmbed only to spot missing posts", as
   assert.equal((await resolveEmbed("instagram", new URL("https://www.instagram.com/instagram/"), stubFetch(() => ({ status: 500 })))).ok, false);
 });
 await ok("embed: every player address is on an official host and only TikTok and Instagram use it", async () => {
+  const xe = await resolveEmbed("twitter", new URL("https://x.com/nasa/status/1500000000000000001?s=20"), stubFetch(() => { throw new Error("no request expected"); }));
+  assert.equal(xe.embed.src, "https://platform.twitter.com/embed/Tweet.html?dnt=true&id=1500000000000000001"); assert.equal(xe.embed.watchUrl, "https://x.com/i/status/1500000000000000001");
+  assert.equal((await resolveEmbed("twitter", new URL("https://x.com/nasa"), stubFetch(() => json({})))).ok, false, "a profile link is not a post");
   const yt = await resolveEmbed("youtube", new URL("https://youtu.be/fffffffffff"), stubFetch(() => json({})));
   const tt = await resolveEmbed("tiktok", new URL("https://www.tiktok.com/@a/video/7000000000000000002"), stubFetch(() => json({})));
   const ig = await resolveEmbed("instagram", new URL("https://www.instagram.com/p/XXXXXXXXXXX/"), stubFetch(() => json({})));
-  for (const r of [yt, tt, ig]) { const u = new URL(r.embed.src); assert.equal(u.protocol, "https:"); assert.ok(EMBED_HOSTS.includes(u.hostname), u.hostname); assert.ok(!("download" in r.embed)); }
-  assert.deepEqual(Object.keys(EMBED_SLUGS).sort(), ["instagram-downloader", "tiktok-downloader"], "YouTube has real downloads, not a player");
+  for (const r of [yt, tt, ig, xe]) { const u = new URL(r.embed.src); assert.equal(u.protocol, "https:"); assert.ok(EMBED_HOSTS.includes(u.hostname), u.hostname); assert.ok(!("download" in r.embed)); }
+  assert.deepEqual(Object.keys(EMBED_SLUGS).sort(), ["instagram-downloader", "tiktok-downloader", "twitter-downloader"], "YouTube has real downloads, not a player");
   assert.ok(!("facebook-downloader" in EMBED_SLUGS), "Facebook keeps its downloader");
 });
 await ok("authorized downloader points YouTube to its downloader and TikTok/Instagram to the official player pages", async () => {
   const yt = await checkSource("https://www.youtube.com/watch?v=abc", true); assert.match(yt.reason, /YouTube Downloader \(\/youtube-downloader\)/); assert.equal(yt.options.length, 0);
-  for (const [u, slug] of [["https://www.tiktok.com/@a/video/1", "tiktok-downloader"], ["https://www.instagram.com/reel/x/", "instagram-downloader"]]) {
+  for (const [u, slug] of [["https://www.tiktok.com/@a/video/1", "tiktok-downloader"], ["https://www.instagram.com/reel/x/", "instagram-downloader"], ["https://x.com/a/status/1500000000000000001", "twitter-downloader"]]) {
     const r = await checkSource(u, true); assert.equal(r.permission, "NOT_SUPPORTED"); assert.ok(r.reason.includes(`/${slug}`), r.reason); assert.equal(r.options.length, 0);
   }
 });
@@ -334,7 +337,7 @@ await ok("youtube: bot checks, unavailable, live and long videos give clear mess
 });
 
 // ---- Public download services (TikTok, Instagram, YouTube): fake answers, no network ----
-const cb = L("lib/social/cobalt.js"), tw = L("lib/social/tikwm.js"), igm = L("lib/social/instagram.js"), svc = L("lib/social/services.js");
+const cb = L("lib/social/cobalt.js"), tw = L("lib/social/tikwm.js"), igm = L("lib/social/instagram.js"), svc = L("lib/social/services.js"), xt = L("lib/social/twitter.js");
 const jsonRes = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 await ok("cobalt: tries instances in order, skips broken ones, returns tunnel/redirect/picker links", async () => {
   const seen = [];
@@ -384,6 +387,49 @@ await ok("services: TikTok races tikwm and Cobalt; Instagram falls back to the e
   assert.equal(r.download.options[0].url, "https://scontent.cdninstagram.com/e.mp4"); assert.equal(r.author, "@e");
   r = await svc.resolveYouTubeService("dQw4w9WgXcQ", base, { tikwm: never, instagram: never, cobalt: async () => ({ ok: true, kind: "tunnel", url: "https://c/t", filename: null }) });
   assert.deepEqual(r.download.options.map((o) => [o.label, new URL(o.url).searchParams.get("q"), new URL(o.url).searchParams.get("u")]), [["720p", "720", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"], ["360p", "360", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"]]);
+});
+// ---- X (Twitter): public embed data, post IDs, CDN-only links, Cobalt fallback ----
+const tweet = (over = {}) => ({ text: "Look at this https://t.co/abc123 launch", user: { screen_name: "nasa" }, mediaDetails: [{ type: "video", media_url_https: "https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/t.jpg", video_info: { variants: [
+  { content_type: "application/x-mpegURL", url: "https://video.twimg.com/ext_tw_video/1/pu/pl/x.m3u8" },
+  { content_type: "video/mp4", bitrate: 832000, url: "https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/640x360/a.mp4" },
+  { content_type: "video/mp4", bitrate: 2176000, url: "https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/1280x720/b.mp4" },
+  { content_type: "video/mp4", bitrate: 256000, url: "https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/480x270/c.mp4" },
+  { content_type: "video/mp4", bitrate: 9999999, url: "https://evil.example/vid/1920x1080/d.mp4" }] } }], ...over });
+await ok("twitter: post IDs come from status links only", () => {
+  for (const [u, id] of [["https://x.com/nasa/status/1500000000000000001?s=20", "1500000000000000001"], ["https://twitter.com/i/status/1500000000000000001", "1500000000000000001"], ["https://mobile.twitter.com/a/status/123456/video/1", "123456"], ["https://x.com/i/web/status/1500000000000000001", "1500000000000000001"]]) assert.equal(twitterId(new URL(u)), id, u);
+  for (const u of ["https://x.com/nasa", "https://x.com/search?q=a", "https://x.com/a/status/abc", "https://x.com/a/status/12"]) assert.equal(twitterId(new URL(u)), null, u);
+  assert.equal(xt.syndicationToken("1500000000000000001"), ((1500000000000000001 / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, ""));
+});
+await ok("twitter: mp4 variants sorted best first, labelled by height, X CDN hosts only, playlists skipped", async () => {
+  let asked;
+  const r = await xt.twitterVideo("1500000000000000001", async (u) => { asked = u; return jsonRes(tweet()); });
+  assert.equal(r.ok, true); assert.ok(asked.startsWith("https://cdn.syndication.twimg.com/tweet-result?id=1500000000000000001&lang=en&token="));
+  assert.deepEqual(r.video.options.map((o) => o.label), ["720p", "360p", "270p"], "evil.example and the m3u8 playlist are dropped");
+  assert.ok(r.video.options.every((o) => new URL(o.url).hostname === "video.twimg.com" && o.format === "MP4"));
+  assert.equal(r.video.title, "Look at this launch"); assert.equal(r.video.author, "@nasa"); assert.equal(r.video.thumbnail, "https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/t.jpg");
+  const gif = await xt.twitterVideo("1500000000000000002", async () => jsonRes(tweet({ mediaDetails: [{ type: "animated_gif", video_info: { variants: [{ content_type: "video/mp4", bitrate: 0, url: "https://video.twimg.com/tweet_video/g.mp4" }] } }] })));
+  assert.deepEqual(gif.video.options.map((o) => o.label), ["Best quality"]);
+});
+await ok("twitter: removed, private and photo-only posts are 'gone'; outages are not", async () => {
+  assert.deepEqual(await xt.twitterVideo("1500000000000000003", async () => new Response("", { status: 404 })), { ok: false, gone: true });
+  assert.deepEqual(await xt.twitterVideo("1500000000000000003", async () => jsonRes({ __typename: "TweetTombstone" })), { ok: false, gone: true });
+  assert.deepEqual(await xt.twitterVideo("1500000000000000003", async () => jsonRes(tweet({ mediaDetails: [{ type: "photo", media_url_https: "https://pbs.twimg.com/media/p.jpg" }] }))), { ok: false, gone: true });
+  assert.deepEqual(await xt.twitterVideo("1500000000000000003", async () => new Response("busy", { status: 503 })), { ok: false, gone: false });
+  assert.deepEqual(await xt.twitterVideo("1500000000000000003", async () => { throw new Error("down"); }), { ok: false, gone: false });
+  assert.deepEqual(await xt.twitterVideo("not-an-id", async () => { throw new Error("must not be called"); }), { ok: false, gone: false });
+});
+await ok("services: X uses the public embed data first, falls back to Cobalt via /api/media, and reports gone posts", async () => {
+  const base = "https://site.example/api/resolve"; const never = () => new Promise(() => {});
+  const okTw = async () => ({ ok: true, video: { title: "T", author: "@a", thumbnail: null, options: [{ label: "720p", url: "https://video.twimg.com/v.mp4", size: null, format: "MP4" }] } });
+  let r = await svc.resolveTwitter("https://x.com/a/status/1500000000000000001", "1500000000000000001", base, { tikwm: never, instagram: never, cobalt: never, twitter: okTw });
+  assert.equal(r.download.options[0].url, "https://video.twimg.com/v.mp4"); assert.equal(r.author, "@a");
+  r = await svc.resolveTwitter("https://x.com/a/status/1500000000000000001", "1500000000000000001", base, { tikwm: never, instagram: never, twitter: async () => ({ ok: false, gone: false }), cobalt: async () => ({ ok: true, kind: "tunnel", url: "https://c/t", filename: null }) });
+  const link = new URL(r.download.options[0].url); assert.equal(link.origin + link.pathname, "https://site.example/api/media"); assert.equal(link.searchParams.get("s"), "twitter-downloader");
+  r = await svc.resolveTwitter("https://x.com/a/status/1500000000000000001", "1500000000000000001", base, { tikwm: never, instagram: never, twitter: async () => ({ ok: false, gone: true }), cobalt: async () => ({ ok: false, gone: false }) });
+  assert.deepEqual(r, { ok: false, gone: true });
+  r = await svc.resolveTwitter("https://x.com/nasa", null, base, { tikwm: never, instagram: never, cobalt: async () => { throw new Error("no request for a profile link"); } });
+  assert.deepEqual(r, { ok: false, gone: false });
+  assert.ok(svc.MEDIA_SLUGS.includes("twitter-downloader"));
 });
 await ok("downloadMedia: assumes the given type only when the server sends none", async () => {
   const saved = []; const oldFetch = globalThis.fetch, oldDoc = globalThis.document, oldURL = { c: URL.createObjectURL, r: URL.revokeObjectURL };
