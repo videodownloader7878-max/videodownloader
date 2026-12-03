@@ -48,7 +48,7 @@ export const safeLookup = (hostname: string, options: dns.LookupOptions, cb: (er
 };
 
 type Head = { status: number; headers: http.IncomingHttpHeaders };
-const UA = "Mozilla/5.0 (compatible; MediaAuraLinkCheck/1.0)";
+const UA = "Mozilla/5.0 (compatible; VideoDownloaderZLinkCheck/1.0)";
 function once(url: URL, method: "HEAD" | "GET", timeoutMs: number, extra: Record<string, string> = {}): Promise<Head> {
   return new Promise((resolve, reject) => {
     const lib = url.protocol === "https:" ? https : http;
