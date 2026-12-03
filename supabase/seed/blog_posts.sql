@@ -4,7 +4,7 @@ insert into public.categories(slug, name) values ('guides', 'Guides') on conflic
 insert into public.blog_posts(slug, title, excerpt, content, category_id, status, published_at, faq, word_count, reading_time)
 select 'convert-video-to-mp3-in-your-browser', $t$How to convert a video to MP3 in your browser (without uploading it)$t$, $e$A step-by-step guide to turning a video or audio file into an MP3 on your own device, plus tips for better results.$e$, $c$<p>Sometimes you only need the sound: a lecture to listen to on the bus, a voice memo from a video call, or the audio from a clip you recorded yourself. Converting the file to MP3 makes it small, easy to share and playable almost anywhere. The good news is that you can do it right in your browser, with nothing to install.</p>
 <h2>Why convert in the browser?</h2>
-<p>Many converters ask you to upload your file to a server and wait. With MediaAura’s <a href="/video-to-mp3">Video to MP3 Converter</a>, the work happens on your own device. Your file is never uploaded to our servers, which is better for privacy and means you are not waiting on a slow upload.</p>
+<p>Many converters ask you to upload your file to a server and wait. With VideoDownloaderZ’s <a href="/video-to-mp3">Video to MP3 Converter</a>, the work happens on your own device. Your file is never uploaded to our servers, which is better for privacy and means you are not waiting on a slow upload.</p>
 <h2>Step by step</h2>
 <ol><li>Open the <a href="/video-to-mp3">Video to MP3 Converter</a>.</li>
 <li>Choose a video or audio file from your device.</li>
@@ -39,9 +39,9 @@ select 'save-and-share-videos-the-official-way', $t$How to save and share videos
 <p>Ask the creator. A short, polite message often gets a yes, and you may be given the original file in better quality. You can also look for videos released under an open licence, such as Creative Commons, which says clearly how they may be reused.</p>
 <h2>Why some videos cannot be saved</h2>
 <p>If there is no save or download option, it usually means the creator turned it off, the video is private, or it includes licensed music or footage. It is not a bug, and it is not something a third-party site should be used to work around.</p>
-<h2>How MediaAura can help</h2>
+<h2>How VideoDownloaderZ can help</h2>
 <p>Paste a public link into one of our tools and press <strong>Check link</strong>. You will see whether the link looks valid, a public preview where the platform provides one, and a short list of the official ways to save or share that content. Browse the tools on our <a href="/#tools">home page</a>.</p>
 <h2>Staying safe</h2>
 <p>Be careful with sites that ask you to install software, turn off protection or sign in with your account. Those are warning signs. If a site feels pushy, close it.</p>$c$,
-  (select id from public.categories where slug='guides'), 'published', now() - interval '1 day', $f$[{"q": "Is it legal to download any public video?", "a": "Not necessarily. A video being public does not mean you have the right to copy it. Check the creator’s permission, the platform’s terms and the law where you live. This is general information, not legal advice."}, {"q": "Does MediaAura download videos from other platforms?", "a": "No. Our link tools check your link and point you to the platform’s official options. Video to MP3 only converts files that are already on your device."}]$f$::jsonb, 416, 3
+  (select id from public.categories where slug='guides'), 'published', now() - interval '1 day', $f$[{"q": "Is it legal to download any public video?", "a": "Not necessarily. A video being public does not mean you have the right to copy it. Check the creator’s permission, the platform’s terms and the law where you live. This is general information, not legal advice."}, {"q": "Does VideoDownloaderZ download videos from other platforms?", "a": "No. Our link tools check your link and point you to the platform’s official options. Video to MP3 only converts files that are already on your device."}]$f$::jsonb, 416, 3
 on conflict (slug) do nothing;
