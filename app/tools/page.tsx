@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function AllTools() {
   return (<>
     <Header />
-    <main className="wrap toolpage cx">
+    <main className="wrap toolpage tools-all cx">
       <PageHead badge="All Tools" title="All Tools">Pick a platform below to get started.</PageHead>
       <section className="panel" aria-label="All tools">
         <div className="grid">{tools.map((t) => (<a key={t.slug} className="tool" href={`/${t.slug}`}><span className="ic" style={{ background: t.bg }}>{t.glyph}</span><span>{t.name}</span><em>›</em></a>))}</div>
