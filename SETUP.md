@@ -1,4 +1,4 @@
-# MediaAura setup (Phase 1: database, auth, roles)
+# VideoDownloaderZ setup (Phase 1: database, auth, roles)
 
 1. Create a Supabase project. Copy the project URL, anon key and service-role key.
 2. In the SQL editor run, in order: `supabase/migrations/0001_schema.sql`, `0002_rls.sql`, `0003_seed_storage.sql`
