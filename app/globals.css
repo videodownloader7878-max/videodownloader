@@ -1,4 +1,4 @@
-@tailwind base;
+V@tailwind base;
 @tailwind components;
 @tailwind utilities;
 :root{--bg:#070b24;--card:rgba(255,255,255,.06);--bd:rgba(120,140,255,.28);--tx:#fff;--mut:#b9c1ea;--g:linear-gradient(90deg,#4f6bff,#9b3dff);--glow:rgba(109,91,255,.55);--paper:#f4f6ff;--ink:#12183f;--ink2:#555e8f}
