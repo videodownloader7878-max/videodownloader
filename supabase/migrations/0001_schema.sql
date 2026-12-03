@@ -1,4 +1,4 @@
--- MediaAura schema. Run 0001, 0002, 0003 in order.
+-- VideoDownloaderZ schema. Run 0001, 0002, 0003 in order.
 create type public.app_role as enum ('super_admin','admin','editor','user');
 
 create or replace function public.set_updated_at() returns trigger language plpgsql as $$
