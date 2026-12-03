@@ -1,4 +1,4 @@
-// Official embedded players for YouTube, TikTok and Instagram. Free, no developer account, no token.
+// Official embedded players for YouTube, TikTok, Instagram and X. Free, no developer account, no token.
 // Playback happens inside the platform's own player (an iframe on the platform's own host), so no video bytes pass
 // through our server and nothing is downloaded. This is a viewer, not a downloader: we never return a file link.
 //
@@ -7,18 +7,21 @@
 // - Only plain text (title, author) and an https thumbnail on a known host are passed on; React escapes the text.
 // - oEmbed is only used to tell "removed / private / not embeddable" apart from "fine". If the check is unavailable
 //   (timeout, rate limit, outage) the player is still shown and displays the platform's own message.
-export type EmbedProvider = "youtube" | "tiktok" | "instagram";
+// X post IDs (/<user>/status/<id>, /i/status/<id>) are parsed in lib/social/twitter.ts, shared with the downloader.
+import { twitterId } from "../social/twitter";
+export { twitterId };
+export type EmbedProvider = "youtube" | "tiktok" | "instagram" | "twitter";
 export type Embed = { provider: EmbedProvider; src: string; title: string | null; author: string | null; thumbnail: string | null; watchUrl: string };
 export type EmbedResult = { ok: true; embed: Embed } | { ok: false; reason: string };
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
 // Tools whose links also get the official player, as a fallback when downloading fails (lib/social/services.ts). YouTube uses
 // the player the same way from /api/youtube/resolve.
-export const EMBED_SLUGS: Record<string, EmbedProvider> = { "tiktok-downloader": "tiktok", "instagram-downloader": "instagram" };
+export const EMBED_SLUGS: Record<string, EmbedProvider> = { "tiktok-downloader": "tiktok", "instagram-downloader": "instagram", "twitter-downloader": "twitter" };
 // The only hosts an embed may point to. The client checks this list again before rendering.
-export const EMBED_HOSTS = ["www.youtube-nocookie.com", "www.tiktok.com", "www.instagram.com"];
+export const EMBED_HOSTS = ["www.youtube-nocookie.com", "www.tiktok.com", "www.instagram.com", "platform.twitter.com"];
 
-const NAME: Record<EmbedProvider, string> = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram" };
+const NAME: Record<EmbedProvider, string> = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", twitter: "X" };
 export const notAVideo = (p: EmbedProvider) => `This doesn’t look like a link to a single ${NAME[p]} video. Open the video, use Share → Copy link, and paste that link.`;
 export const GONE = "This video doesn’t exist, was removed, or is private, so it can’t be shown.";
 export const NOT_EMBEDDABLE = "This video is private, or its owner doesn’t allow it to be played on other websites. You can still watch it on YouTube.";
@@ -105,6 +108,13 @@ async function tiktok(u: URL, fetcher: Fetcher): Promise<EmbedResult> {
   return { ok: true, embed: { provider: "tiktok", src: `https://www.tiktok.com/player/v1/${id}?rel=0`, title: null, author: null, thumbnail: null, watchUrl: u.href } };
 }
 
+async function twitter(u: URL, _fetcher?: Fetcher): Promise<EmbedResult> {
+  const id = twitterId(u);
+  if (!id) return { ok: false, reason: notAVideo("twitter") };
+  // The player reports a removed or private post itself, so there is no extra check (and no extra request) here.
+  return { ok: true, embed: { provider: "twitter", src: `https://platform.twitter.com/embed/Tweet.html?dnt=true&id=${id}`, title: null, author: null, thumbnail: null, watchUrl: `https://x.com/i/status/${id}` } };
+}
+
 async function instagram(u: URL, fetcher: Fetcher): Promise<EmbedResult> {
   const ig = instagramCode(u);
   if (!ig) return { ok: false, reason: notAVideo("instagram") };
@@ -126,6 +136,6 @@ export async function resolveEmbed(provider: EmbedProvider, input: URL, fetcher:
   const key = `${provider}|${input.href}`;
   const hit = cache.get(key);
   if (hit && hit.until > Date.now()) return hit.value;
-  const run = provider === "youtube" ? youtube : provider === "tiktok" ? tiktok : instagram;
+  const run = provider === "youtube" ? youtube : provider === "tiktok" ? tiktok : provider === "twitter" ? twitter : instagram;
   return remember(key, await run(input, fetcher));
 }
