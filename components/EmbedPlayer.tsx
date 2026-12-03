@@ -3,7 +3,7 @@
 // nothing is downloaded or relayed by MediaAura.
 import { EMBED_HOSTS, type Embed } from "@/lib/embed/providers";
 
-const NAME = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram" } as const;
+const NAME = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", twitter: "X" } as const;
 // Second check on the client: only https iframes on the official hosts are ever rendered.
 function safeSrc(src: string): string | null {
   try { const u = new URL(src); return u.protocol === "https:" && EMBED_HOSTS.includes(u.hostname) ? u.href : null; } catch { return null; }
