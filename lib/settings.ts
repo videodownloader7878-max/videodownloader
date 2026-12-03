@@ -2,21 +2,21 @@ import { cache } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { createAdminClient } from "@/lib/supabase/admin";
 export const HOME_DEFAULTS = {
-  brand_name: "MediaAura", tagline: "Download · Convert · Enjoy", logo_url: "", hero_badge: "⚡ Fast · Secure · Free Forever",
+  brand_name: "VideoDownloaderZ", tagline: "Download · Convert · Enjoy", logo_url: "", hero_badge: "⚡ Fast · Secure · Free Forever",
   hero_line1: "All-in-One", hero_line2: "Video", hero_highlight: "Downloader",
   hero_description: "Download videos from YouTube, Facebook, Instagram, TikTok and more — in just one click!",
   input_placeholder: "Paste your video link here…", button_label: "⬇ Download", trust1: "100% Safe", trust2: "Lightning Fast", trust3: "No Signup Required", hero_image_url: "",
   tools_pill: "★ Popular Tools", tools_title: "Choose Your Platform", tools_desc: "Select a tool below to download your favorite content",
-  how_title: "How It Works?", how_desc: "Get your video in just 3 easy steps", why_title: "👑 Why Choose MediaAura?",
+  how_title: "How It Works?", how_desc: "Get your video in just 3 easy steps", why_title: "👑 Why Choose VideoDownloaderZ?",
   why_items: "Super Fast Downloads\nSupports 12+ Platforms\nHD Quality\n100% Free & Secure\nNo Registration\nWorks on All Devices",
   articles_badge: "Latest Articles", articles_title: "Tips, Guides & Latest News", articles_desc: "Get helpful articles, tutorials and updates about video downloading and online tools.",
   show_how: true, show_why: true, show_articles: true,
-  footer_description: "Your ultimate online platform for downloading and converting media. Fast, secure and always free!", copyright: "© 2026 MediaAura. All rights reserved.",
+  footer_description: "Your ultimate online platform for downloading and converting media. Fast, secure and always free!", copyright: "© 2026 VideoDownloaderZ. All rights reserved.",
   social_facebook: "", social_youtube: "", social_x: "", social_instagram: "", social_linkedin: "", social_pinterest: "",
 };
 export type Home = typeof HOME_DEFAULTS;
 export const SEO_DEFAULTS = {
-  site_title: "MediaAura – All-in-One Video Downloader", meta_description: "Check links, convert video to MP3 and find official ways to save media. Fast, secure and free.",
+  site_title: "VideoDownloaderZ – All-in-One Video Downloader", meta_description: "Check links, convert video to MP3 and find official ways to save media. Fast, secure and free.",
   default_og_image: "", social_title: "", social_description: "", canonical_domain: "", robots_noindex: false,
   org_name: "", org_logo: "", org_email: "", social_profiles: "", ga_id: "", gsc_verification: "", other_verification: "",
 };
