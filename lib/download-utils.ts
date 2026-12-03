@@ -1,5 +1,5 @@
 // Browser-only helper: saves a media file with a proper name, fetching it straight from the source in the visitor's own browser.
-// The file never touches MediaAura's servers. Works only when the source allows cross-site reads (CORS); otherwise it throws a
+// The file never touches VideoDownloaderZ's servers. Works only when the source allows cross-site reads (CORS); otherwise it throws a
 // DownloadError whose `reason` lets the page fall back to a plain link. Everything is held in the browser's memory, so it is capped.
 export const MAX_BLOB_BYTES = 100 * 1024 * 1024;
 export type DownloadReason = "cors" | "http" | "type" | "size" | "other";
