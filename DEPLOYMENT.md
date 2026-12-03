@@ -1,4 +1,4 @@
-# MediaAura deployment guide
+# VideoDownloaderZ deployment guide
 
 ## 1. Supabase
 1. Create a project. Note the Project URL, anon key and service-role key (Settings → API).
