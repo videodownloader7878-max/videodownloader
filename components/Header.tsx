@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { tools } from "@/lib/tools";
-export default function Header({ brandName = "MediaAura", tagline = "Download · Convert · Enjoy", logoUrl = "" }: { brandName?: string; tagline?: string; logoUrl?: string }) {
+export default function Header({ brandName = "VideoDownloaderZ", tagline = "Download · Convert · Enjoy", logoUrl = "" }: { brandName?: string; tagline?: string; logoUrl?: string }) {
   const [theme, setTheme] = useState("dark");
   const [role, setRole] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
