@@ -241,6 +241,7 @@ ol.a-list{counter-reset:n}
 .embed-youtube{aspect-ratio:16/9}
 .embed-tiktok{max-width:340px;aspect-ratio:9/16}
 .embed-instagram{max-width:400px;height:720px;background:#fff}
+.embed-twitter{max-width:550px;height:620px;background:#fff}
 
 /* Authorized Video Downloader */
 .perm{display:inline-block;padding:3px 12px;border-radius:20px;font-size:12px;font-weight:600}
