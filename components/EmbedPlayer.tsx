@@ -1,6 +1,6 @@
 "use client";
 // Shows a platform's own official player in an iframe. Watch only: the video plays from the platform's servers and
-// nothing is downloaded or relayed by MediaAura.
+// nothing is downloaded or relayed by VideoDownloaderZ.
 import { EMBED_HOSTS, type Embed } from "@/lib/embed/providers";
 
 const NAME = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", twitter: "X" } as const;
