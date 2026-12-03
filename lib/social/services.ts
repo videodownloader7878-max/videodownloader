@@ -1,21 +1,23 @@
 // TikTok, Instagram and YouTube downloads through free public services, the same sources Social_Media_Downloader uses:
 //   TikTok:    tikwm and Cobalt, raced (first answer wins)
 //   Instagram: Cobalt, then Instagram's public embed page
+//   X:         X's public embed data (syndication), then Cobalt
 //   YouTube:   Cobalt (the existing yt-dlp path stays as the fallback, in /api/youtube/resolve)
 // No accounts, cookies or keys are used, so only public posts work. When every source fails the caller falls back to the
 // platform's official embedded player.
 import { cobalt, type CobaltQuality, type CobaltResult } from "./cobalt";
 import { tikwm, videoCodec, type TikwmResult } from "./tikwm";
 import { instagramEmbedVideo, type IgVideo } from "./instagram";
+import { twitterVideo } from "./twitter";
 
 export type Option = { label: string; url: string; size: number | null; format: string };
 export type ServiceDownload = { title: string; thumbnail: string | null; options: Option[]; via: "service" };
 export type ServiceResult = { ok: true; download: ServiceDownload; author: string | null } | { ok: false; gone: boolean };
-export const MEDIA_SLUGS = ["tiktok-downloader", "instagram-downloader", "youtube-downloader"] as const;
+export const MEDIA_SLUGS = ["tiktok-downloader", "instagram-downloader", "twitter-downloader", "youtube-downloader"] as const;
 export const MEDIA_QUALITIES: CobaltQuality[] = ["max", "720", "360"];
 
-export type Deps = { cobalt: typeof cobalt; tikwm: typeof tikwm; instagram: typeof instagramEmbedVideo; codec?: typeof videoCodec };
-const real: Deps = { cobalt, tikwm, instagram: instagramEmbedVideo, codec: videoCodec };
+export type Deps = { cobalt: typeof cobalt; tikwm: typeof tikwm; instagram: typeof instagramEmbedVideo; codec?: typeof videoCodec; twitter?: typeof twitterVideo };
+const real: Deps = { cobalt, tikwm, instagram: instagramEmbedVideo, codec: videoCodec, twitter: twitterVideo };
 
 // Tunnel links expire in about 90 seconds, so the button asks /api/media for a fresh one at click time.
 // A "redirect" answer is the platform's own file link, which lasts hours, so it is used directly.
@@ -75,6 +77,18 @@ export async function resolveInstagram(url: string, ig: { kind: "p" | "reel"; co
   if (v) return { ok: true, author: v.author, download: { title: v.title, thumbnail: v.thumbnail, via: "service",
     options: [{ label: "Original quality", url: v.url, size: null, format: "MP4" }] } };
   return { ok: false, gone: !c.ok && c.gone };
+}
+
+// X: the public embed data first (several qualities, X's own CDN links, no Cobalt needed); Cobalt when that has nothing.
+// A link that isn't a single post (no post ID) returns early so the caller can explain it.
+export async function resolveTwitter(url: string, id: string | null, base: string, deps: Deps = real): Promise<ServiceResult> {
+  if (!id) return { ok: false, gone: false };
+  const t = deps.twitter ? await deps.twitter(id).catch(() => ({ ok: false, gone: false }) as const) : null;
+  if (t?.ok) return { ok: true, author: t.video.author, download: { title: t.video.title, thumbnail: t.video.thumbnail, options: t.video.options, via: "service" } };
+  const c = await deps.cobalt(url, "max");
+  if (c.ok) return { ok: true, author: null, download: { title: "X video", thumbnail: null, via: "service",
+    options: [{ label: "Original quality", url: optionUrl(c, base, "twitter-downloader", url, "max"), size: null, format: "MP4" }] } };
+  return { ok: false, gone: (!!t && !t.ok && t.gone) || (!c.ok && c.gone) };
 }
 
 export async function resolveYouTubeService(id: string, base: string, deps: Deps = real): Promise<ServiceResult> {
