@@ -252,3 +252,4 @@ ol.a-list{counter-reset:n}
 .a-side nav a,.a-side nav button{display:flex;justify-content:space-between;align-items:center;width:100%;box-sizing:border-box;padding:9px 12px;white-space:normal;text-align:left;font-size:14px}
 
 .edgrp{display:inline-flex;gap:0}.edgrp button{border-radius:0}.edgrp button:first-child{border-radius:7px 0 0 7px}.edgrp button:last-child{border-radius:0 7px 7px 0}.edgrp button+button{border-left:0}
+
