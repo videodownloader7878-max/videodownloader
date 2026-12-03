@@ -15,7 +15,7 @@ export type CheckResult = {
 export class InputError extends Error {}
 export type Deps = { probe: typeof realProbe; fetchJson: (url: string, host: RegExp) => Promise<any> };
 
-const UA = () => `MediaAura/1.0 (${process.env.NEXT_PUBLIC_SITE_URL ?? "https://example.com"})`;
+const UA = () => `VideoDownloaderZ/1.0 (${process.env.NEXT_PUBLIC_SITE_URL ?? "https://example.com"})`;
 async function realFetchJson(url: string, host: RegExp) {
   const u = new URL(url);
   if (u.protocol !== "https:" || !host.test(u.hostname)) throw new SafeFetchError("Blocked host.");
