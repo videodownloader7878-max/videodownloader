@@ -34,3 +34,4 @@ export default function EmbedPlayer({ embed }: { embed: Embed }) {
     </div>
   );
 }
+
