@@ -6,8 +6,8 @@ import { sameOrigin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getToolStatus, unavailableResponse } from "@/lib/toolStatus";
 import { fetchFacebookVideo } from "@/lib/social/facebook";
-import { EMBED_SLUGS, resolveEmbed, instagramCode } from "@/lib/embed/providers";
-import { resolveInstagram, resolveTikTok } from "@/lib/social/services";
+import { EMBED_SLUGS, resolveEmbed, instagramCode, twitterId } from "@/lib/embed/providers";
+import { resolveInstagram, resolveTikTok, resolveTwitter } from "@/lib/social/services";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function POST(req: Request) {
@@ -32,12 +32,14 @@ export async function POST(req: Request) {
     await createAdminClient().from("usage_events").insert({ event_type: "tool_use", tool_slug: slug, path: `/${slug}`, visitor_hash: visitor });
   } catch { /* usage tracking is best-effort */ }
 
-  // TikTok, Instagram: downloads through free public services (lib/social/services.ts: tikwm and Cobalt for TikTok, Cobalt and
-  // Instagram's embed page for Instagram). If none can fetch the video, the platform's official embedded player is shown so it
+  // TikTok, Instagram, X: downloads through free public services (lib/social/services.ts: tikwm and Cobalt for TikTok, Cobalt and
+  // Instagram's embed page for Instagram, X's public embed data and Cobalt for X). If none can fetch the video, the platform's official embedded player is shown so it
   // can still be watched. No admin setup; the admin "Enabled" switch above still turns each tool off.
   const embedProvider = EMBED_SLUGS[slug];
   if (embedProvider) {
-    const svc = slug === "tiktok-downloader" ? await resolveTikTok(url.href, req.url) : await resolveInstagram(url.href, instagramCode(url), req.url);
+    const svc = slug === "tiktok-downloader" ? await resolveTikTok(url.href, req.url)
+      : slug === "twitter-downloader" ? await resolveTwitter(url.href, twitterId(url), req.url)
+      : await resolveInstagram(url.href, instagramCode(url), req.url);
     if (svc.ok) {
       const d = svc.download;
       const preview = d.thumbnail || svc.author ? { title: d.title, author: svc.author, thumbnail: d.thumbnail } : null;
