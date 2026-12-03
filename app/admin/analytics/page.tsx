@@ -14,5 +14,5 @@ export default async function Analytics({ searchParams: sp }: { searchParams: { 
     <div className="a-stats">{cards.map(([l, v]) => <div key={l} className="a-card a-stat"><span>{l}</span><b>{Number(v).toLocaleString("en-US")}</b></div>)}</div>
     <div className="a-grid2"><BarChart title="Daily page views" data={s.daily_views} /><BarChart title="Daily visitors" data={s.daily_visitors} />
       <TopList title="Top pages" rows={s.pages} /><TopList title="Top tools" rows={s.tools} /><TopList title="Top articles" rows={s.articles} /></div>
-    <p className="a-muted" style={{ marginTop: 14 }}>These numbers come from MediaAura’s own anonymous event log. They don’t include Google Search Console or ranking data. Connect Search Console separately for that.</p></>);
+    <p className="a-muted" style={{ marginTop: 14 }}>These numbers come from VideoDownloaderZ’s own anonymous event log. They don’t include Google Search Console or ranking data. Connect Search Console separately for that.</p></>);
 }
