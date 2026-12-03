@@ -3,7 +3,7 @@ import Footer from "@/components/SiteFooter";
 import ContactForm from "@/components/ContactForm";
 import { getSetting, GENERAL_DEFAULTS } from "@/lib/settings";
 export const revalidate = 60;
-export const metadata = { title: "Contact – MediaAura", description: "Questions, feedback, a problem with a tool, or a copyright request? Send a message to the MediaAura team." };
+export const metadata = { title: "Contact – VideoDownloaderZ", description: "Questions, feedback, a problem with a tool, or a copyright request? Send a message to the VideoDownloaderZ team." };
 const ways: [string, string, string][] = [
   ["✦", "Questions and feedback", "Tell us what you’d like to see or what could work better."],
   ["⚠", "Problem with a tool", "Name the tool, what you did and what happened."],
@@ -12,7 +12,7 @@ const ways: [string, string, string][] = [
 ];
 const faq: [string, string][] = [
   ["Do I need an account to use the tools?", "No. The tools work without signing up."],
-  ["Does MediaAura download videos from other sites?", "The link tools check your link and point you to the platform’s official ways to save content. Video to MP3 converts files you already have, right in your browser."],
+  ["Does VideoDownloaderZ download videos from other sites?", "The link tools check your link and point you to the platform’s official ways to save content. Video to MP3 converts files you already have, right in your browser."],
   ["Is the file I convert uploaded anywhere?", "No. Video to MP3 runs in your browser, so your file stays on your device."],
   ["How do I report content that infringes my copyright?", "Use the form and choose “Copyright or DMCA request”, or read our DMCA policy for the details we need."],
 ];
