@@ -139,3 +139,4 @@ export async function resolveEmbed(provider: EmbedProvider, input: URL, fetcher:
   const run = provider === "youtube" ? youtube : provider === "tiktok" ? tiktok : provider === "twitter" ? twitter : instagram;
   return remember(key, await run(input, fetcher));
 }
+
