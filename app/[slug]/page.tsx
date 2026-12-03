@@ -63,7 +63,7 @@ export default async function Slug({ params }: { params: { slug: string } }) {
     if (tc) {
       // The five platform pages (YouTube, Facebook, Instagram, TikTok, X): content lives in lib/toolContent.ts.
       const platform = adapters[t.tool.slug].platform;
-      return (<><Header /><main className="wrap toolpage cx"><PageHead badge="Free downloader" title={tc.h1}>{tc.lead}</PageHead>
+      return (<><Header /><main className="wrap toolpage cx"><Link href="/tools" className="cx-back">← All tools</Link><PageHead badge="Free downloader" title={tc.h1}>{tc.lead}</PageHead>
         <ToolGate slug={t.tool.slug} initial={{ enabled: t.row ? t.row.is_enabled !== false : true, message: t.row?.maintenance_message ?? null }}>
           <ToolClient slug={t.tool.slug} platform={platform} />
         </ToolGate>
@@ -104,7 +104,7 @@ export default async function Slug({ params }: { params: { slug: string } }) {
       : isEmbed
       ? `Only public ${platform} videos can be downloaded. Private, removed, age-restricted and region-blocked videos are not supported, and we never use logins or bypass privacy settings. Files are prepared by free public download services and go straight to your device; VideoDownloaderZ does not store them. If a video can’t be downloaded, it is shown in ${platform}’s own player instead, which may set ${platform}’s cookies. Download only videos you own or have permission to use, and respect the creator’s rights and ${platform}’s terms.`
       : `Links are checked on our server and, where ${platform} allows it, a public preview is shown. VideoDownloaderZ does not host or download content from ${platform}. Please respect the creator’s rights and the platform’s terms, and use the official options shown in the result.`;
-    return (<><Header /><main className="wrap toolpage cx"><PageHead badge={isMp3 ? "Free converter" : isDirect ? "Authorized downloads" : isFb || isYt || isEmbed ? "Free downloader" : "Free tool"} title={name}>{desc}</PageHead>
+    return (<><Header /><main className="wrap toolpage cx"><Link href="/tools" className="cx-back">← All tools</Link><PageHead badge={isMp3 ? "Free converter" : isDirect ? "Authorized downloads" : isFb || isYt || isEmbed ? "Free downloader" : "Free tool"} title={name}>{desc}</PageHead>
       <ToolGate slug={t.tool.slug} initial={{ enabled: t.row ? t.row.is_enabled !== false : true, message: t.row?.maintenance_message ?? null }}>
         {isMp3 ? <Mp3Converter /> : isDirect ? <DirectDownloader /> : <ToolClient slug={t.tool.slug} platform={platform} />}
       </ToolGate>
