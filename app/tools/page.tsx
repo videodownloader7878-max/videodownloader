@@ -4,8 +4,8 @@ import Footer from "@/components/SiteFooter";
 import PageHead from "@/components/PageHead";
 import { tools } from "@/lib/tools";
 export const metadata: Metadata = {
-  title: "All Tools – MediaAura",
-  description: "Browse every MediaAura tool: video downloaders for popular platforms, a video to MP3 converter and more.",
+  title: "All Tools – VideoDownloaderZ",
+  description: "Browse every VideoDownloaderZ tool: video downloaders for popular platforms, a video to MP3 converter and more.",
 };
 export default function AllTools() {
   return (<>
