@@ -59,7 +59,7 @@ export default function DirectDownloader() {
             <div style={{ display: "grid", gap: 8 }}>{res.options.map((o) => (
               <a key={o.url} className="btn" href={o.url} download target="_blank" rel="noopener noreferrer" onClick={(e) => save(e, o)} aria-busy={saving === o.url} style={{ justifyContent: "center" }}>{saving === o.url ? "Saving…" : `Download · ${o.label}`}</a>))}</div>
             {notice && <p className="warn" role="alert">{notice.text} {notice.url && <a href={notice.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>Open file</a>}</p>}
-            <p className="cx-note" style={{ marginTop: 10 }}>Your browser downloads this straight from {res.downloadHost}. It does not pass through MediaAura. If the file opens in a player instead, use “Save video as…” (press and hold on a phone).</p>
+            <p className="cx-note" style={{ marginTop: 10 }}>Your browser downloads this straight from {res.downloadHost}. It does not pass through VideoDownloaderZ. If the file opens in a player instead, use “Save video as…” (press and hold on a phone).</p>
           </>)}
           {res.options.length === 0 && res.requiresDeclaration && res.permission === "UNVERIFIED" && !declared && <p className="warn">Tick the confirmation above and check the link again to see the download option.</p>}
           {res.alternatives && res.alternatives.length > 0 && (<><h3 style={{ margin: "6px 0 6px" }}>Official options</h3><ul style={{ margin: 0, paddingLeft: 20, fontSize: 14 }}>{res.alternatives.map((a) => <li key={a}>{a}</li>)}</ul></>)}
