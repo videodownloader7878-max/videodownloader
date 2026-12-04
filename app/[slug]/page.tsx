@@ -61,20 +61,25 @@ export default async function Slug({ params }: { params: { slug: string } }) {
   if (t) {
     const tc = toolContent[t.tool.slug];
     if (tc) {
-      // The five platform pages (YouTube, Facebook, Instagram, TikTok, X): content lives in lib/toolContent.ts.
-      const platform = adapters[t.tool.slug].platform;
-      return (<><Header /><main className="wrap toolpage cx"><Link href="/tools" className="cx-back">← All tools</Link><PageHead badge="Free downloader" title={tc.h1}>{tc.lead}</PageHead>
+      // Pages whose content lives in lib/toolContent.ts (platform pages, Video to MP3 and Authorized Video Downloader).
+      const isMp3 = t.tool.slug === "video-to-mp3", isDirect = t.tool.slug === "authorized-video-downloader";
+      const platform = isMp3 || isDirect ? "" : adapters[t.tool.slug].platform;
+      const paras = (s?: string) => s?.split(/\n{2,}/).map((x, i) => <p key={i}>{x}</p>);
+      const rich = (x: string) => { const m = x.match(/^([^:]{2,60}):\s+([\s\S]+)$/); return m ? <><strong>{m[1]}:</strong> {m[2]}</> : x; };
+      const explore = tc.explore ?? exploreLinks.filter((l) => l.slug !== t.tool.slug);
+      return (<><Header /><main className="wrap toolpage cx cx-tool"><Link href="/tools" className="cx-back">← All tools</Link><PageHead badge={isMp3 ? "Free converter" : isDirect ? "Authorized downloads" : "Free downloader"} title={tc.h1}>{tc.lead}</PageHead>
         <ToolGate slug={t.tool.slug} initial={{ enabled: t.row ? t.row.is_enabled !== false : true, message: t.row?.maintenance_message ?? null }}>
-          <ToolClient slug={t.tool.slug} platform={platform} />
+          {isMp3 ? <Mp3Converter /> : isDirect ? <DirectDownloader /> : <ToolClient slug={t.tool.slug} platform={platform} />}
         </ToolGate>
         <AdSlot placement="tool_page" />
-        <section className="cx-sec"><h2>Introduction</h2><p>{tc.intro}</p></section>
-        <section className="cx-sec"><h2>How to use the downloader</h2><ol className="cx-steps">{tc.steps.map((x) => <li key={x}>{x}</li>)}</ol></section>
-        {tc.sections.map((s) => (<section className="cx-sec" key={s.h}><h2>{s.h}</h2>{s.p && <p>{s.p}</p>}{s.ul && <ul>{s.ul.map((x) => <li key={x}>{x}</li>)}</ul>}</section>))}
+        <section className="cx-sec"><h2>Introduction</h2>{paras(tc.intro)}</section>
+        <section className="cx-sec"><h2>How to use the {isMp3 ? "converter" : "downloader"}</h2><ol className="cx-steps">{tc.steps.map((x) => <li key={x}>{x}</li>)}</ol></section>
+        {tc.sections.map((s) => (<section className="cx-sec" key={s.h}><h2>{s.h}</h2>{paras(s.p)}{s.ul && <ul>{s.ul.map((x) => <li key={x}>{rich(x)}</li>)}</ul>}{paras(s.after)}</section>))}
         <section className="cx-sec"><h2>Frequently asked questions</h2><div className="cx-faq">{tc.faqs.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}</div></section>
-        <section className="cx-sec"><h2>{tc.responsible.h}</h2><p>{tc.responsible.p}</p>
-          {t.row?.page_content?.split(/\n{2,}/).map((p: string, i: number) => <p key={i}>{p}</p>)}</section>
-        <section className="cx-sec"><h2>Explore other downloaders</h2><ul>{exploreLinks.filter((l) => l.slug !== t.tool.slug).map((l) => <li key={l.slug}><Link href={`/${l.slug}`}>{l.label}</Link></li>)}</ul></section>
+        {(tc.responsible || t.row?.page_content) && <section className="cx-sec">{tc.responsible && <><h2>{tc.responsible.h}</h2><p>{tc.responsible.p}</p></>}
+          {t.row?.page_content?.split(/\n{2,}/).map((p: string, i: number) => <p key={i}>{p}</p>)}</section>}
+        {tc.closing && <p className="cx-cta"><strong>{tc.closing}</strong></p>}
+        <section className="cx-sec"><h2>Explore more video tools</h2><ul className="cx-chips">{explore.map((l) => <li key={l.slug}><Link href={`/${l.slug}`}>{l.label}</Link></li>)}</ul></section>
         <p className="cx-cta">Something not working? <Link href="/contact">Tell us about it</Link>.</p>
       </main><Footer /></>);
     }
