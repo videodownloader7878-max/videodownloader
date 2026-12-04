@@ -33,7 +33,7 @@ export default function Header({ brandName = "VideoDownloaderZ", tagline = "Down
   const staff = role === "editor" || role === "admin" || role === "super_admin";
   return (
     <header><div className="wrap">
-      <a className="brand" href="/">{logoUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={logoUrl} alt="" width={40} height={40} style={{ borderRadius: 12 }} /> : <span className="logo">▶</span>}<span>{brandName}<small>{tagline}</small></span></a>
+      <a className="brand" href="/">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={logoUrl || "/logo.png"} alt="" width={40} height={40} style={{ borderRadius: 12 }} /><span>{brandName}<small>{tagline}</small></span></a>
       <nav aria-label="Main">
         <a className={cls("home")} aria-current={cur("home")} href="/">Home</a>
         <a className={cls("tools")} aria-current={cur("tools")} href="/tools">All Tools</a>
