@@ -9,15 +9,17 @@ import { cobalt, type CobaltQuality, type CobaltResult } from "./cobalt";
 import { tikwm, videoCodec, type TikwmResult } from "./tikwm";
 import { instagramEmbedVideo, type IgVideo } from "./instagram";
 import { twitterVideo } from "./twitter";
+import { fetchMetaVideo, type MetaKind } from "./pagemeta";
 
 export type Option = { label: string; url: string; size: number | null; format: string };
 export type ServiceDownload = { title: string; thumbnail: string | null; options: Option[]; via: "service" };
 export type ServiceResult = { ok: true; download: ServiceDownload; author: string | null } | { ok: false; gone: boolean };
-export const MEDIA_SLUGS = ["tiktok-downloader", "instagram-downloader", "twitter-downloader", "youtube-downloader"] as const;
+export const GENERIC_SLUGS = ["pinterest-downloader", "vimeo-downloader", "dailymotion-downloader", "reddit-downloader", "threads-downloader", "linkedin-downloader"] as const;
+export const MEDIA_SLUGS = ["tiktok-downloader", "instagram-downloader", "twitter-downloader", "youtube-downloader", ...GENERIC_SLUGS] as const;
 export const MEDIA_QUALITIES: CobaltQuality[] = ["max", "1080", "720", "480", "360", "audio"];
 
-export type Deps = { cobalt: typeof cobalt; tikwm: typeof tikwm; instagram: typeof instagramEmbedVideo; codec?: typeof videoCodec; twitter?: typeof twitterVideo };
-const real: Deps = { cobalt, tikwm, instagram: instagramEmbedVideo, codec: videoCodec, twitter: twitterVideo };
+export type Deps = { cobalt: typeof cobalt; tikwm: typeof tikwm; instagram: typeof instagramEmbedVideo; codec?: typeof videoCodec; twitter?: typeof twitterVideo; meta?: typeof fetchMetaVideo };
+const real: Deps = { cobalt, tikwm, instagram: instagramEmbedVideo, codec: videoCodec, twitter: twitterVideo, meta: fetchMetaVideo };
 
 // Tunnel links expire in about 90 seconds, so the button asks /api/media for a fresh one at click time.
 // A "redirect" answer is the platform's own file link, which lasts hours, so it is used directly.
@@ -101,3 +103,34 @@ export async function resolveYouTubeService(id: string, base: string, deps: Deps
   ] } };
 }
 
+
+// Pinterest, Vimeo, Dailymotion, Reddit: Cobalt supports them directly. The first call proves the post can be fetched; the quality
+// buttons then point at /api/media, which asks Cobalt for a fresh link at click time.
+// Threads, LinkedIn: Cobalt doesn't cover them, so the public post page is read first (lib/social/pagemeta.ts) and Cobalt is the fallback.
+const TITLE: Record<string, string> = { "pinterest-downloader": "Pinterest video", "vimeo-downloader": "Vimeo video", "dailymotion-downloader": "Dailymotion video",
+  "reddit-downloader": "Reddit video", "threads-downloader": "Threads video", "linkedin-downloader": "LinkedIn video" };
+const WITH_AUDIO = new Set(["vimeo-downloader", "dailymotion-downloader", "reddit-downloader"]);
+const WITH_QUALITIES = new Set(["vimeo-downloader", "dailymotion-downloader", "reddit-downloader"]);
+const META_KIND: Record<string, MetaKind> = { "threads-downloader": "threads", "linkedin-downloader": "linkedin" };
+const extOf = (name: string | null) => name?.match(/\.([a-z0-9]{2,4})$/i)?.[1].toLowerCase() ?? null;
+
+export async function resolveGeneric(slug: string, url: URL, base: string, deps: Deps = real): Promise<ServiceResult> {
+  const title = TITLE[slug] ?? "Video";
+  let gone = false;
+  const kind = META_KIND[slug];
+  if (kind && deps.meta) {
+    const m = await deps.meta(kind, url).catch(() => ({ ok: false, gone: false }) as const);
+    if (m.ok) return { ok: true, author: null, download: { title: m.video.title, thumbnail: m.video.thumbnail, options: m.video.options, via: "service" } };
+    gone = m.gone;
+  }
+  const c = await deps.cobalt(url.href, "max");
+  if (!c.ok) return { ok: false, gone: gone || c.gone };
+  const ext = extOf(c.filename);
+  const isImage = !!ext && /^(jpe?g|png|gif|webp)$/.test(ext);
+  const best: Option = { label: isImage ? "Original image" : WITH_QUALITIES.has(slug) ? "Best quality" : "Original quality", url: optionUrl(c, base, slug, url.href, "max"),
+    size: null, format: isImage ? ext!.toUpperCase().replace("JPEG", "JPG") : "MP4" };
+  const options: Option[] = [best];
+  if (!isImage && WITH_QUALITIES.has(slug)) for (const q of ["720", "480"] as const) options.push({ label: `${q}p`, url: mediaLink(base, slug, url.href, q), size: null, format: "MP4" });
+  if (!isImage && WITH_AUDIO.has(slug)) options.push({ label: "Audio", url: mediaLink(base, slug, url.href, "audio"), size: null, format: "MP3" });
+  return { ok: true, author: null, download: { title, thumbnail: null, options, via: "service" } };
+}
