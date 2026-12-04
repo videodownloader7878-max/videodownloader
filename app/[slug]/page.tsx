@@ -13,6 +13,7 @@ import { tools } from "@/lib/tools";
 import { toolContent, exploreLinks } from "@/lib/toolContent";
 import { adapters } from "@/lib/adapters";
 import { EMBED_SLUGS } from "@/lib/embed/providers";
+import { GENERIC_SLUGS } from "@/lib/social/services";
 import { getSupabase } from "@/lib/supabase";
 import { clean } from "@/lib/sanitize";
 import AdSlot from "@/components/AdSlot";
@@ -47,7 +48,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   if (t) {
     const tc = toolContent[t.tool.slug];
     const name = tc?.h1 ?? t.row?.name ?? t.tool.name;
-    const description = t.seo?.meta_description ?? tc?.metaDescription ?? t.row?.description ?? (t.tool.slug === "facebook-downloader" ? "Download public Facebook videos and reels in HD or SD as MP4. Free, fast and no sign-up." : t.tool.slug === "youtube-downloader" ? "Download public YouTube videos and Shorts as MP4 in up to 720p. Free, no sign-up." : EMBED_SLUGS[t.tool.slug] ? `Paste a ${adapters[t.tool.slug].platform} link and watch it in ${adapters[t.tool.slug].platform}’s official player. Free, no sign-up.` : `${name}: check a link, see what the platform allows and find official alternatives.`);
+    const description = t.seo?.meta_description ?? tc?.metaDescription ?? t.row?.description ?? (t.tool.slug === "facebook-downloader" ? "Download public Facebook videos and reels in HD or SD as MP4. Free, fast and no sign-up." : t.tool.slug === "youtube-downloader" ? "Download public YouTube videos and Shorts as MP4 in up to 720p. Free, no sign-up." : EMBED_SLUGS[t.tool.slug] ? `Paste a ${adapters[t.tool.slug].platform} link and watch it in ${adapters[t.tool.slug].platform}’s official player. Free, no sign-up.` : (GENERIC_SLUGS as readonly string[]).includes(t.tool.slug) ? `Download public ${adapters[t.tool.slug].platform} videos as MP4. Free, fast and no sign-up.` : `${name}: check a link, see what the platform allows and find official alternatives.`);
     return { title: t.seo?.seo_title ?? tc?.seoTitle ?? `${name} – VideoDownloaderZ`, description, alternates: t.seo?.canonical_url ? { canonical: t.seo.canonical_url } : undefined, robots: robots(t.seo),
       openGraph: { title: t.seo?.og_title ?? name, description: t.seo?.og_description ?? description, images: t.seo?.og_image ? [t.seo.og_image] : undefined } };
   }
@@ -84,8 +85,8 @@ export default async function Slug({ params }: { params: { slug: string } }) {
       </main><Footer /></>);
     }
     const name = t.row?.name ?? t.tool.name;
-    const isMp3 = t.tool.slug === "video-to-mp3", isDirect = t.tool.slug === "authorized-video-downloader", isFb = t.tool.slug === "facebook-downloader", isYt = t.tool.slug === "youtube-downloader", isEmbed = !!EMBED_SLUGS[t.tool.slug];
-    const desc = t.row?.description ?? (isMp3 ? "Convert your own video or audio files to MP3 right in your browser." : isDirect ? "Download videos you own or are allowed to download, straight from the source to your device." : isFb ? "Download public Facebook videos and reels in HD or SD as MP4, free and without signing up." : isYt ? "Download public YouTube videos and Shorts as MP4 in up to 720p, free and without signing up." : isEmbed ? `Download public ${adapters[t.tool.slug].platform} videos${t.tool.slug === "instagram-downloader" ? " and reels" : ""} as MP4, free and without signing up.` : `Paste a ${adapters[t.tool.slug].platform} link to check it and see what the platform officially allows.`);
+    const isMp3 = t.tool.slug === "video-to-mp3", isDirect = t.tool.slug === "authorized-video-downloader", isFb = t.tool.slug === "facebook-downloader", isYt = t.tool.slug === "youtube-downloader", isEmbed = !!EMBED_SLUGS[t.tool.slug], isGen = (GENERIC_SLUGS as readonly string[]).includes(t.tool.slug);
+    const desc = t.row?.description ?? (isMp3 ? "Convert your own video or audio files to MP3 right in your browser." : isDirect ? "Download videos you own or are allowed to download, straight from the source to your device." : isFb ? "Download public Facebook videos and reels in HD or SD as MP4, free and without signing up." : isYt ? "Download public YouTube videos and Shorts as MP4 in up to 720p, free and without signing up." : isEmbed || isGen ? `Download public ${adapters[t.tool.slug].platform} videos${t.tool.slug === "instagram-downloader" ? " and reels" : ""} as MP4, free and without signing up.` : `Paste a ${adapters[t.tool.slug].platform} link to check it and see what the platform officially allows.`);
     const platform = isMp3 || isDirect ? "" : adapters[t.tool.slug].platform;
     const steps = isDirect
       ? ["Paste the address of an Internet Archive or Wikimedia Commons item, or a direct link to a media file such as …/video.mp4.", "Tick the confirmation if the file is yours or you have permission, then press Check link.", "If a download is available, choose a format. Your browser downloads it straight from the source."]
@@ -95,6 +96,8 @@ export default async function Slug({ params }: { params: { slug: string } }) {
       ? ["Open the public Facebook video or reel and copy its link (Share → Copy link).", "Paste it in the box and press Check link.", "Choose HD or SD and press Download. The MP4 is saved to your device."]
       : isYt
       ? ["Open the public YouTube video or Short and copy its link (Share → Copy link).", "Paste it in the box and press Check link.", "Choose 720p or 360p and press Download. The MP4 is saved to your device."]
+      : isGen
+      ? [`Open the public ${platform} video or post and copy its link (Share → Copy link).`, "Paste it in the box and press Check link.", "Choose a quality and press Download. The file is saved to your device."]
       : isEmbed
       ? [`Open the public ${platform} video and copy its link (Share → Copy link).`, "Paste it in the box and press Check link.", `Press Download. The MP4 is saved to your device. If a video can’t be downloaded, you can still watch it in ${platform}’s official player.`]
       : [`Copy the link of a public post or video from ${platform}.`, "Paste it in the box and press Check link.", "Read the result: you’ll see the public preview where the platform provides one, and its official ways to save or share the content."];
@@ -106,10 +109,12 @@ export default async function Slug({ params }: { params: { slug: string } }) {
       ? "Only public YouTube videos and Shorts up to 30 minutes can be downloaded. Private, age-restricted, members-only and live videos are not supported, and we never use logins or bypass YouTube’s protections. The file is passed straight to your device and VideoDownloaderZ does not store it. Download only videos you own or have permission to use, and respect the creator’s rights and YouTube’s terms."
       : isMp3
       ? "Your file is converted on your own device and is never uploaded to our servers. Files up to 300 MB are supported, and larger files can take a few minutes depending on your device. Only convert files you own or have permission to use."
+      : isGen
+      ? `Only public ${platform} videos can be downloaded. Private, removed, age-restricted and login-only posts are not supported, and we never use logins or bypass privacy settings. Files are prepared by free public download services or come straight from ${platform}, and go to your device; VideoDownloaderZ does not store them. Download only videos you own or have permission to use, and respect the creator’s rights and ${platform}’s terms.`
       : isEmbed
       ? `Only public ${platform} videos can be downloaded. Private, removed, age-restricted and region-blocked videos are not supported, and we never use logins or bypass privacy settings. Files are prepared by free public download services and go straight to your device; VideoDownloaderZ does not store them. If a video can’t be downloaded, it is shown in ${platform}’s own player instead, which may set ${platform}’s cookies. Download only videos you own or have permission to use, and respect the creator’s rights and ${platform}’s terms.`
       : `Links are checked on our server and, where ${platform} allows it, a public preview is shown. VideoDownloaderZ does not host or download content from ${platform}. Please respect the creator’s rights and the platform’s terms, and use the official options shown in the result.`;
-    return (<><Header /><main className="wrap toolpage cx"><Link href="/tools" className="cx-back">← All tools</Link><PageHead badge={isMp3 ? "Free converter" : isDirect ? "Authorized downloads" : isFb || isYt || isEmbed ? "Free downloader" : "Free tool"} title={name}>{desc}</PageHead>
+    return (<><Header /><main className="wrap toolpage cx"><Link href="/tools" className="cx-back">← All tools</Link><PageHead badge={isMp3 ? "Free converter" : isDirect ? "Authorized downloads" : isFb || isYt || isEmbed || isGen ? "Free downloader" : "Free tool"} title={name}>{desc}</PageHead>
       <ToolGate slug={t.tool.slug} initial={{ enabled: t.row ? t.row.is_enabled !== false : true, message: t.row?.maintenance_message ?? null }}>
         {isMp3 ? <Mp3Converter /> : isDirect ? <DirectDownloader /> : <ToolClient slug={t.tool.slug} platform={platform} />}
       </ToolGate>
