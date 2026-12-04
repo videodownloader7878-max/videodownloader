@@ -4,6 +4,7 @@ import { Poppins } from "next/font/google";
 import "./globals.css";
 import Tracker from "@/components/Tracker";
 import { getSetting, SEO_DEFAULTS, lines } from "@/lib/settings";
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "GTM-NJRCZMX6";
 const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "800"], style: ["normal", "italic"], variable: "--font-poppins" });
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSetting("seo", SEO_DEFAULTS);
@@ -24,7 +25,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const org = s.org_name ? { "@context": "https://schema.org", "@type": "Organization", name: s.org_name, logo: s.org_logo || undefined, email: s.org_email || undefined, sameAs: lines(s.social_profiles).filter((u) => u.startsWith("https://")) } : null;
   return (
     <html lang="en" data-theme="dark" className={poppins.variable}>
-      <body><Tracker />{children}
+      <body>
+        {/* Google Tag Manager (noscript) */}
+        {GTM_ID && <noscript><iframe src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`} height="0" width="0" style={{ display: "none", visibility: "hidden" }} /></noscript>}
+        <Tracker />{children}
+        {GTM_ID && <Script id="gtm" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];window.dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});(function(){var f=document.getElementsByTagName('script')[0],j=document.createElement('script');j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id=${GTM_ID}';f.parentNode.insertBefore(j,f);})();`}</Script>}
         {org && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(org).replace(/</g, "\\u003c") }} />}
         {ga && <><Script src={`https://www.googletagmanager.com/gtag/js?id=${ga}`} strategy="afterInteractive" /><Script id="ga" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${ga}');`}</Script></>}
       </body>
