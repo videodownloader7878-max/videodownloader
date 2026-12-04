@@ -3,8 +3,8 @@ import { getSupabase } from "@/lib/supabase";
 import { createAdminClient } from "@/lib/supabase/admin";
 export const HOME_DEFAULTS = {
   brand_name: "VideoDownloaderZ", tagline: "Download · Convert · Enjoy", logo_url: "/logo.png", hero_badge: "⚡ Fast · Secure · Free Forever",
-  hero_line1: "All-in-One", hero_line2: "Video", hero_highlight: "Downloader",
-  hero_description: "Download videos from YouTube, Facebook, Instagram, TikTok and more — in just one click!",
+  hero_line1: "Free Online", hero_line2: "Video", hero_highlight: "Downloader",
+  hero_description: "Online video tools for YouTube, Facebook, Instagram, TikTok, X, Pinterest, Vimeo, Reddit and more — paste a supported link and get started.",
   input_placeholder: "Paste your video link here…", button_label: "⬇ Download", trust1: "100% Safe", trust2: "Lightning Fast", trust3: "No Signup Required", hero_image_url: "",
   tools_pill: "★ Popular Tools", tools_title: "Choose Your Platform", tools_desc: "Select a tool below to download your favorite content",
   how_title: "How It Works?", how_desc: "Get your video in just 3 easy steps", why_title: "👑 Why Choose VideoDownloaderZ?",
@@ -36,3 +36,4 @@ export async function getGeneralFresh(): Promise<General> {
   catch { return GENERAL_DEFAULTS; }
 }
 export const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+
