@@ -8,7 +8,7 @@ import http from "node:http";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const out = mkdtempSync(join(tmpdir(), "dl-"));
-for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts", "lib/social/facebook.ts", "lib/social/youtube.ts", "lib/embed/providers.ts", "lib/social/cobalt.ts", "lib/social/tikwm.ts", "lib/social/instagram.ts", "lib/social/twitter.ts", "lib/social/services.ts"]) {
+for (const f of ["lib/tools.ts", "lib/adapters.ts", "lib/net/safeFetch.ts", "lib/platform.ts", "lib/download-utils.ts", "lib/download/license.ts", "lib/download/sources.ts", "lib/download/check.ts", "lib/social/facebook.ts", "lib/social/youtube.ts", "lib/embed/providers.ts", "lib/social/cobalt.ts", "lib/social/tikwm.ts", "lib/social/instagram.ts", "lib/social/twitter.ts", "lib/social/services.ts", "lib/social/pagemeta.ts"]) {
   const js = ts.transpileModule(readFileSync(f, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
   mkdirSync(dirname(join(out, f)), { recursive: true }); writeFileSync(join(out, f.replace(/\.ts$/, ".js")), js);
 }
@@ -486,5 +486,26 @@ await ok("tiktok HD format check: HEVC puts the H.264 file first; H.264 or unkno
   assert.deepEqual(await labels("hevc"), ["SD (plays everywhere)=https://s/1.mp4", "HD (HEVC, newer devices)=https://h/1.mp4"]);
   assert.deepEqual(await labels("h264"), ["HD=https://h/1.mp4", "SD=https://s/1.mp4"]);
   assert.deepEqual(await labels("unknown"), ["HD=https://h/1.mp4", "SD=https://s/1.mp4"]);
+});
+await ok("generic: Pinterest, Vimeo, Dailymotion, Reddit use Cobalt; Threads and LinkedIn read the public page first", async () => {
+  const pm = L("lib/social/pagemeta.js"); const svc = L("lib/social/services.js");
+  const li = pm.parseVideoMeta(`<meta property="og:title" content="Demo &amp; post"><video data-sources="[{&quot;src&quot;:&quot;https://dms.licdn.com/v/1.mp4&quot;,&quot;type&quot;:&quot;video/mp4&quot;}]"></video><meta property="og:video" content="https://evil.example/x.mp4">`, "linkedin");
+  assert.deepEqual(li.options.map((o) => o.url), ["https://dms.licdn.com/v/1.mp4"]); assert.equal(li.title, "Demo & post"); assert.equal(li.options[0].direct, true);
+  const th = pm.parseVideoMeta(`<script>{"video_versions":[{"type":101,"url":"https:\\/\\/scontent.cdninstagram.com\\/a.mp4?x=1\\u0026y=2"}]}</script>`, "threads");
+  assert.equal(th.options[0].url, "https://scontent.cdninstagram.com/a.mp4?x=1&y=2");
+  assert.equal(pm.parseVideoMeta("<html>login</html>", "threads"), null);
+  const never = () => Promise.reject(new Error("unused")); const base = "https://site.example/";
+  const c = { ok: true, url: "https://tunnel.example/f", filename: "v.mp4", kind: "tunnel" };
+  const v = await svc.resolveGeneric("vimeo-downloader", new URL("https://vimeo.com/123"), base, { cobalt: async () => c, tikwm: never, instagram: never });
+  assert.deepEqual(v.download.options.map((o) => o.label), ["Best quality", "720p", "480p", "Audio"]);
+  assert.ok(v.download.options.every((o) => o.url.startsWith("https://site.example/api/media?s=vimeo-downloader")));
+  const pin = await svc.resolveGeneric("pinterest-downloader", new URL("https://pin.it/abc"), base, { cobalt: async () => c, tikwm: never, instagram: never });
+  assert.deepEqual(pin.download.options.map((o) => o.label), ["Original quality"]);
+  const gone = await svc.resolveGeneric("reddit-downloader", new URL("https://www.reddit.com/r/a/comments/1/x/"), base, { cobalt: async () => ({ ok: false, gone: true }), tikwm: never, instagram: never });
+  assert.deepEqual(gone, { ok: false, gone: true });
+  const meta = { ok: true, video: { title: "T", thumbnail: null, options: [{ label: "Video", url: "https://dms.licdn.com/v/1.mp4", size: null, format: "MP4", direct: true }] } };
+  const lk = await svc.resolveGeneric("linkedin-downloader", new URL("https://www.linkedin.com/posts/x"), base, { cobalt: never, tikwm: never, instagram: never, meta: async () => meta });
+  assert.equal(lk.download.options[0].url, "https://dms.licdn.com/v/1.mp4");
+  for (const [slug, u] of [["pinterest-downloader", "https://pin.it/x"], ["pinterest-downloader", "https://www.pinterest.co.uk/pin/1/"], ["reddit-downloader", "https://redd.it/abc"], ["threads-downloader", "https://www.threads.com/@a/post/b"], ["linkedin-downloader", "https://lnkd.in/x"]]) assert.ok(L("lib/adapters.js").validateUrl(slug, u), u);
 });
 console.log(`\n${n} test groups passed${process.exitCode ? ", SOME FAILED" : ""}`);
