@@ -131,7 +131,7 @@ export async function saveSeoGlobal(f: FormData) {
     const t = text(f, k, ["social_profiles", "other_verification", "meta_description", "social_description"].includes(k) ? 1000 : 300);
     if (["default_og_image", "org_logo"].includes(k)) { const u = https(t); if (u === undefined) redirect(`/admin/seo?error=${enc(k + " must start with https://")}`); v[k] = u ?? ""; }
     else if (k === "canonical_domain") { const u = https(t); if (u === undefined) redirect("/admin/seo?error=Canonical+domain+must+start+with+https://"); v[k] = u ? new URL(u).origin : ""; }
-    else if (k === "ga_id") { if (t && !/^(G-[A-Z0-9]{4,14}|GTM-[A-Z0-9]{4,12})$/.test(t)) redirect("/admin/seo?error=ID+must+look+like+G-XXXXXXXXXX+(Analytics)+or+GTM-XXXXXXX+(Tag+Manager)"); v[k] = t; }
+    else if (k === "ga_id") { if (t && !/^G-[A-Z0-9]{4,14}$/.test(t)) redirect("/admin/seo?error=Google+Analytics+ID+looks+like+G-XXXXXXXXXX"); v[k] = t; }
     else v[k] = t;
   }
   const { error } = await saveSetting(sb, "seo", v, me.id);
@@ -202,4 +202,3 @@ export async function sendReply(id: string, f: FormData) {
   await sb.from("contact_messages").update({ status: "replied" }).eq("id", id);
   await logActivity(sb, me.id, "message_reply", "contact_message", id); redirect(`${back}?ok=Reply+sent`);
 }
-
