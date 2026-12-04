@@ -308,20 +308,28 @@ await ok("youtube: yt-dlp runs without cookies, without android_vr, with Node as
   assert.match(a, /--no-cookies/); assert.match(a, /player_client=default,-android_vr/); assert.match(a, /--js-runtimes node:/); assert.match(a, /--no-config/);
   assert.doesNotMatch(a, /cookies-from-browser|--cookies |po_token|impersonate|--proxy/);
 });
-await ok("youtube: picks H.264+AAC MP4 only, on googlevideo.com only (720p merge + single file)", () => {
+await ok("youtube: picks H.264+AAC MP4 only, on googlevideo.com only (360p single file + 480/720/1080p merges + audio)", () => {
   const b = yt.pickFormats(rawInfo());
   assert.equal(b["360"].video.url, gv(18)); assert.equal(b["720"].video.url, gv(136)); assert.equal(b["720"].audio.url, gv(140));
-  assert.equal(b["720"].video.height, 720, "never above 720p, never AV1/VP9");
+  assert.equal(b["1080"].video.url, gv(137), "1080p H.264 is offered, never the AV1/VP9 stream"); assert.equal(b["1080"].audio.url, gv(140));
+  assert.equal(b["480"], null, "no 480p stream: the button is left out instead of repeating 360p");
+  assert.deepEqual(yt.YT_QUALITIES, ["1080", "720", "480", "360"]);
+  assert.equal(yt.pickAudio(rawInfo()).url, gv(140), "audio-only is the AAC (M4A) track, never opus/webm");
+  const withMid = yt.pickFormats(rawInfo({ formats: [...rawInfo().formats, { format_id: "135", url: gv(135), protocol: "https", ext: "mp4", vcodec: "avc1.4d401e", acodec: "none", height: 480, filesize: 2500 }] }));
+  assert.equal(withMid["480"].video.url, gv(135)); assert.equal(withMid["480"].video.height, 480);
+  const only720 = yt.pickFormats(rawInfo({ formats: rawInfo().formats.filter((f) => f.format_id !== "137") }));
+  assert.equal(only720["1080"], null, "a video with no 1080p never shows a second 720p button"); assert.equal(only720["720"].video.url, gv(136));
+  assert.equal(yt.pickAudio(rawInfo({ formats: rawInfo().formats.filter((f) => f.format_id !== "140") })), null, "no M4A track -> no audio button");
   const onlyEvil = yt.pickFormats(rawInfo({ formats: rawInfo().formats.filter((f) => f.format_id === "evil" || f.format_id === "hls") }));
-  assert.equal(onlyEvil["360"], null); assert.equal(onlyEvil["720"], null);
+  assert.equal(onlyEvil["360"], null); assert.equal(onlyEvil["720"], null); assert.equal(onlyEvil["1080"], null); assert.equal(yt.pickAudio(rawInfo({ formats: rawInfo().formats.filter((f) => f.format_id === "evil") })), null);
   const short = yt.pickFormats({ formats: [
     { url: gv(1), protocol: "https", ext: "mp4", vcodec: "avc1", acodec: "mp4a.40.2", width: 360, height: 640 },
     { url: gv(2), protocol: "https", ext: "mp4", vcodec: "avc1", acodec: "none", width: 720, height: 1280 },
     { url: gv(3), protocol: "https", ext: "mp4", vcodec: "avc1", acodec: "none", width: 1080, height: 1920 },
     { url: gv(4), protocol: "https", ext: "m4a", vcodec: "none", acodec: "mp4a.40.2" }] });
-  assert.equal(short["360"].video.height, 360, "vertical Short labelled by its short side"); assert.equal(short["720"].video.url, gv(2), "720p HD offered for Shorts, never 1080x1920");
+  assert.equal(short["360"].video.height, 360, "vertical Short labelled by its short side"); assert.equal(short["720"].video.url, gv(2), "720p HD offered for Shorts, never 720x1280 labelled 1280p"); assert.equal(short["1080"].video.url, gv(3), "1080x1920 Short is labelled 1080p");
   const noHd = yt.pickFormats(rawInfo({ formats: rawInfo().formats.filter((f) => f.format_id === "18") }));
-  assert.equal(noHd["720"], null); assert.ok(noHd["360"]);
+  assert.equal(noHd["720"], null); assert.equal(noHd["1080"], null); assert.ok(noHd["360"]);
 });
 await ok("youtube: bot checks, unavailable, live and long videos give clear messages", async () => {
   const run = (code, stdout, stderr = "") => async () => ({ code, stdout, stderr });
@@ -352,6 +360,8 @@ await ok("cobalt: tries instances in order, skips broken ones, returns tunnel/re
   r = await cb.cobalt("u", "720", f({ "https://a/": new Error("x"), "https://b/": new Error("x"), "https://c/": new Error("x") }), inst, async () => {}); assert.deepEqual(r, { ok: false, gone: false });
   let body; await cb.cobalt("https://youtu.be/x", "360", async (i, init) => { body = JSON.parse(init.body); return jsonRes({ status: "tunnel", url: "https://t/1" }); }, ["https://a/"]);
   assert.equal(body.videoQuality, "360"); assert.equal(body.youtubeVideoCodec, "h264", "H.264 so files play everywhere");
+  await cb.cobalt("https://youtu.be/x", "audio", async (i, init) => { body = JSON.parse(init.body); return jsonRes({ status: "tunnel", url: "https://t/2" }); }, ["https://a/"]);
+  assert.equal(body.downloadMode, "audio"); assert.equal(body.audioFormat, "mp3"); assert.equal(body.videoQuality, undefined, "no video quality is sent for audio-only");
 });
 await ok("tikwm: HD/SD links only on TikTok/tikwm hosts; slideshows and errors fall through", async () => {
   const fx = (b) => async () => jsonRes(b);
@@ -386,7 +396,9 @@ await ok("services: TikTok races tikwm and Cobalt; Instagram falls back to the e
   r = await svc.resolveInstagram("https://www.instagram.com/reel/abc/", { kind: "reel", code: "abc" }, base, { tikwm: never, cobalt: async () => ({ ok: false, gone: false }), instagram: async () => ({ url: "https://scontent.cdninstagram.com/e.mp4", title: "E", author: "@e", thumbnail: null }) });
   assert.equal(r.download.options[0].url, "https://scontent.cdninstagram.com/e.mp4"); assert.equal(r.author, "@e");
   r = await svc.resolveYouTubeService("dQw4w9WgXcQ", base, { tikwm: never, instagram: never, cobalt: async () => ({ ok: true, kind: "tunnel", url: "https://c/t", filename: null }) });
-  assert.deepEqual(r.download.options.map((o) => [o.label, new URL(o.url).searchParams.get("q"), new URL(o.url).searchParams.get("u")]), [["720p", "720", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"], ["360p", "360", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"]]);
+  assert.deepEqual(r.download.options.map((o) => [o.label, new URL(o.url).searchParams.get("q"), new URL(o.url).searchParams.get("u")]), [["1080p", "1080", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"], ["720p", "720", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"], ["480p", "480", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"], ["360p", "360", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"], ["Audio", "audio", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"]]);
+  assert.deepEqual(r.download.options.map((o) => o.format), ["MP4", "MP4", "MP4", "MP4", "MP3"]);
+  for (const q of ["1080", "720", "480", "360", "audio"]) assert.ok(svc.MEDIA_QUALITIES.includes(q), `/api/media accepts q=${q}`);
 });
 // ---- X (Twitter): public embed data, post IDs, CDN-only links, Cobalt fallback ----
 const tweet = (over = {}) => ({ text: "Look at this https://t.co/abc123 launch", user: { screen_name: "nasa" }, mediaDetails: [{ type: "video", media_url_https: "https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/t.jpg", video_info: { variants: [
