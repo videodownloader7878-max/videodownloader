@@ -79,4 +79,3 @@ export async function cobalt(url: string, quality: CobaltQuality = "720", fetche
   }
   return { ok: false, gone };
 }
-
