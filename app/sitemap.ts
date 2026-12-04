@@ -4,7 +4,7 @@ import { tools } from "@/lib/tools";
 export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
-  const out: MetadataRoute.Sitemap = [{ url: base }, { url: `${base}/blog` }, { url: `${base}/contact` }];
+  const out: MetadataRoute.Sitemap = [{ url: base }, { url: `${base}/tools` }, { url: `${base}/blog` }, { url: `${base}/contact` }];
   const sb = getSupabase();
   if (!sb) return [...out, ...tools.map((t) => ({ url: `${base}/${t.slug}` }))];
   const [tl, pg, ps, ni] = await Promise.all([
