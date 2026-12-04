@@ -42,3 +42,4 @@ export default async function SeoPage({ searchParams: sp }: { searchParams: { er
       <p className="a-muted">Sitemap is generated automatically at /sitemap.xml and robots at /robots.txt. Per-page SEO is edited in each article, page and tool.</p>
       <div><button className="a-btn p">Save global SEO</button></div></form> : <p className="a-muted">Global SEO settings are available to administrators.</p>}</>);
 }
+
