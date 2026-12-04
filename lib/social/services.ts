@@ -14,7 +14,7 @@ export type Option = { label: string; url: string; size: number | null; format: 
 export type ServiceDownload = { title: string; thumbnail: string | null; options: Option[]; via: "service" };
 export type ServiceResult = { ok: true; download: ServiceDownload; author: string | null } | { ok: false; gone: boolean };
 export const MEDIA_SLUGS = ["tiktok-downloader", "instagram-downloader", "twitter-downloader", "youtube-downloader"] as const;
-export const MEDIA_QUALITIES: CobaltQuality[] = ["max", "720", "360"];
+export const MEDIA_QUALITIES: CobaltQuality[] = ["max", "1080", "720", "480", "360", "audio"];
 
 export type Deps = { cobalt: typeof cobalt; tikwm: typeof tikwm; instagram: typeof instagramEmbedVideo; codec?: typeof videoCodec; twitter?: typeof twitterVideo };
 const real: Deps = { cobalt, tikwm, instagram: instagramEmbedVideo, codec: videoCodec, twitter: twitterVideo };
@@ -96,7 +96,7 @@ export async function resolveYouTubeService(id: string, base: string, deps: Deps
   const c = await deps.cobalt(watch, "720");
   if (!c.ok) return { ok: false, gone: c.gone };
   return { ok: true, author: null, download: { title: "YouTube video", thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, via: "service", options: [
-    { label: "720p", url: mediaLink(base, "youtube-downloader", watch, "720"), size: null, format: "MP4" },
-    { label: "360p", url: mediaLink(base, "youtube-downloader", watch, "360"), size: null, format: "MP4" },
+    ...(["1080", "720", "480", "360"] as const).map((q) => ({ label: `${q}p`, url: mediaLink(base, "youtube-downloader", watch, q), size: null, format: "MP4" })),
+    { label: "Audio", url: mediaLink(base, "youtube-downloader", watch, "audio"), size: null, format: "MP3" },
   ] } };
 }
