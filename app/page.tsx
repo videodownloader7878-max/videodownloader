@@ -4,8 +4,15 @@ import Footer from "@/components/SiteFooter";
 import ArticlesSection from "@/components/ArticlesSection";
 import AdSlot from "@/components/AdSlot";
 import { tools } from "@/lib/tools";
-import { getSetting, HOME_DEFAULTS, lines } from "@/lib/settings";
+import { getSetting, HOME_DEFAULTS } from "@/lib/settings";
+import { HOME_SEO } from "@/lib/homeContent";
+import { HomeIntro, HomeAllTools, HomeGuide, HomeFaq, HomeResponsible, HomeFinalCta } from "@/components/HomeSeo";
+import type { Metadata } from "next";
 export const revalidate = 60;
+export const metadata: Metadata = {
+  title: { absolute: HOME_SEO.title }, description: HOME_SEO.description, alternates: { canonical: HOME_SEO.canonical },
+  openGraph: { title: HOME_SEO.title, description: HOME_SEO.description, url: HOME_SEO.canonical, type: "website" },
+};
 const orbit: { s: React.CSSProperties; bg: string; c: string }[] = [
   { s: { left: "8%", top: 30, animationDelay: "-1s" }, bg: "#f00", c: "▶" }, { s: { left: "38%", top: 0, animationDelay: "-2s" }, bg: "#1877f2", c: "f" },
   { s: { left: "64%", top: 18, animationDelay: "-3s" }, bg: "linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)", c: "◎" }, { s: { right: 0, top: 84, animationDelay: "-.5s" }, bg: "#111", c: "♪" },
@@ -13,14 +20,13 @@ const orbit: { s: React.CSSProperties; bg: string; c: string }[] = [
 ];
 export default async function Home() {
   const h = await getSetting("home", HOME_DEFAULTS);
-  const both = h.show_how && h.show_why;
   return (<>
     <Header />
     <main id="top" className="wrap">
       <section className="hero">
         <div>
           <span className="badge">{h.hero_badge}</span>
-          <h1>{h.hero_line1}<br />{h.hero_line2} <span>{h.hero_highlight}</span></h1>
+          <h1>{h.hero_line1}<br />{h.hero_line2} <span>{h.hero_highlight}</span><span className="h1-sub">{HOME_SEO.h1Sub}</span></h1>
           <p className="lead">{h.hero_description}</p>
           <HeroForm placeholder={h.input_placeholder} label={h.button_label} />
           <div className="trust"><span><i>◆</i>{h.trust1}</span><span><i>⚡</i>{h.trust2}</span><span><i>✔</i>{h.trust3}</span></div>
@@ -34,22 +40,19 @@ export default async function Home() {
               <div className="tag">Download<br />Your Favorite Videos<br />Anytime, Anywhere!</div>
             </div>}
       </section>
+      <HomeIntro />
       <section className="panel" id="tools" aria-labelledby="th">
         <span className="pill">{h.tools_pill}</span><h2 id="th">{h.tools_title}</h2><p className="sub">{h.tools_desc}</p>
         <div className="grid">{tools.slice(0, 8).map((t) => (<a key={t.slug} className="tool" href={`/${t.slug}`}><span className="ic" style={{ background: t.bg }}>{t.glyph}</span><span>{t.name}</span><em>›</em></a>))}</div>
         <p style={{ textAlign: "center", margin: "18px 0 0" }}><a className="btn" href="/tools">View all tools →</a></p>
       </section>
       <AdSlot placement="homepage" />
-      {(h.show_how || h.show_why) && <section className="lower" id="about" style={both ? undefined : { gridTemplateColumns: "1fr" }}>
-        {h.show_how && <div className="how"><h2>{h.how_title}</h2><p className="sub">{h.how_desc}</p>
-          <div className="steps">
-            <div className="step"><b>1</b><div><span>🔗</span>Paste the<br />Video Link</div></div><span aria-hidden="true">→</span>
-            <div className="step"><b>2</b><div><span>⬇</span>Click<br />Download</div></div><span aria-hidden="true">→</span>
-            <div className="step"><b>3</b><div><span>✔</span>Enjoy<br />Your File</div></div>
-          </div></div>}
-        {h.show_why && <div className="why"><h3>{h.why_title}</h3><ul>{lines(h.why_items).map((x) => <li key={x}>{x}</li>)}</ul></div>}
-      </section>}
+      <HomeAllTools />
+      <HomeGuide />
+      <HomeFaq />
+      <HomeResponsible />
       {h.show_articles && <ArticlesSection badge={h.articles_badge} title={h.articles_title} desc={h.articles_desc} />}
+      <HomeFinalCta />
     </main>
     <Footer />
   </>);
