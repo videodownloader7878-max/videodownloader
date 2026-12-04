@@ -51,9 +51,10 @@ async function one(instance: string, url: string, quality: CobaltQuality, fetche
       ? { url, downloadMode: "audio", audioFormat: "mp3", audioBitrate: "128", filenameStyle: "basic" }
       : { url, videoQuality: quality, youtubeVideoCodec: "h264", filenameStyle: "basic", downloadMode: "auto" }),
   }, fetcher, wait);
-  if (!r) return "retry";
+  // Each failure is logged with the instance and the reason, so the Vercel logs show why Cobalt didn't deliver.
+  if (!r) { console.warn(`[cobalt] ${instance} no answer (timeout or network error)`); return "retry"; }
   const j = await r.json().catch(() => null) as { status?: string; url?: string; filename?: string; error?: { code?: string }; picker?: Array<{ type?: string; url?: string }> } | null;
-  if (!j) return "retry";
+  if (!j) { console.warn(`[cobalt] ${instance} HTTP ${r.status}, answer was not JSON`); return "retry"; }
   if (j.status === "tunnel" || j.status === "redirect") {
     const link = httpsUrl(j.url);
     return link ? { ok: true, url: link, filename: typeof j.filename === "string" ? j.filename.slice(0, 150) : null, kind: j.status } : "retry";
@@ -64,6 +65,7 @@ async function one(instance: string, url: string, quality: CobaltQuality, fetche
     return v ? { ok: true, url: httpsUrl(v.url)!, filename: null, kind: "redirect" } : { ok: false, gone: true };
   }
   const code = String(j.error?.code ?? "");
+  console.warn(`[cobalt] ${instance} HTTP ${r.status} status=${j.status ?? "?"} code=${code || "none"}`);
   return GONE.test(code) ? { ok: false, gone: true } : "retry";
 }
 
