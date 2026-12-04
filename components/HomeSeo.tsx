@@ -57,3 +57,4 @@ export function HomeFinalCta() {
     <p><strong>{H.finalBold}</strong></p>
     <div className="hs-btns"><Link className="btn" href="/youtube-downloader">Explore YouTube Downloader</Link><Link className="btn" href="/instagram-downloader">Explore Instagram Downloader</Link><Link className="btn" href="/tiktok-downloader">Explore TikTok Downloader</Link></div></section>);
 }
+
