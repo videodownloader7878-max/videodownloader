@@ -1,13 +1,14 @@
 // Streams a YouTube video to the browser. Accepts only a validated 11-character video ID and a quality (never a URL),
 // so it can't be used as a general proxy. Media must come from googlevideo.com. Nothing is written to disk.
 //  - q=360: single MP4 file relayed as-is, with HTTP Range support (resumable downloads).
-//  - q=720: separate H.264 video + AAC audio merged by FFmpeg into a streamed MP4 (no Range: it is generated live).
+//  - q=audio: the AAC track as an M4A file, relayed as-is the same way (no re-encoding).
+//  - q=480 / 720 / 1080: separate H.264 video + AAC audio merged by FFmpeg into a streamed MP4 (no Range: it is generated live).
 import { spawn } from "node:child_process";
 import { Readable, type Writable } from "node:stream";
 import { NextResponse } from "next/server";
 import { limited } from "@/lib/rateLimit";
 import { getToolStatus, unavailableResponse } from "@/lib/toolStatus";
-import { childEnv, forget, getYouTubeInfo, toolPath, toolsInstalled, MEDIA_HOST, NOT_INSTALLED, YT_ID, type YtFormat } from "@/lib/social/youtube";
+import { childEnv, forget, getYouTubeInfo, toolPath, toolsInstalled, MEDIA_HOST, NOT_INSTALLED, YT_ID, YT_QUALITIES, type YtFormat, type YtQuality } from "@/lib/social/youtube";
 import { safeFilename } from "@/lib/download-utils";
 
 export const dynamic = "force-dynamic";
@@ -62,8 +63,9 @@ const onYouTubeCdn = (f: YtFormat) => { try { const u = new URL(f.url); return u
 
 export async function GET(req: Request) {
   const u = new URL(req.url);
-  const id = u.searchParams.get("id") ?? "", q = u.searchParams.get("q");
-  if (!YT_ID.test(id) || (q !== "720" && q !== "360")) return fail("Invalid request.", 400);
+  const id = u.searchParams.get("id") ?? "", qParam = u.searchParams.get("q") ?? "";
+  if (!YT_ID.test(id) || !(qParam === "audio" || (YT_QUALITIES as string[]).includes(qParam))) return fail("Invalid request.", 400);
+  const q = qParam as YtQuality | "audio";
   const state = await getToolStatus("youtube-downloader");
   if (!state.enabled) return unavailableResponse(state);
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
@@ -73,19 +75,20 @@ export async function GET(req: Request) {
 
   let r = await getYouTubeInfo(id);
   if (!r.ok) return fail(r.reason, 422);
-  const name = `${safeFilename(r.info.title)} ${q === "720" ? (r.info.best["720"]?.video.height ?? 720) : (r.info.best["360"]?.video.height ?? 360)}p.mp4`;
+  const name = q === "audio" ? `${safeFilename(r.info.title)}.m4a` : `${safeFilename(r.info.title)} ${r.info.best[q]?.video.height ?? q}p.mp4`;
 
-  if (q === "360") {
+  // Single files (360p video, or the audio track) are relayed as they are.
+  if (q === "360" || q === "audio") {
     const range = req.headers.get("range");
     for (let attempt = 0; attempt < 2; attempt++) {
-      const f = r.ok ? r.info.best["360"] : null;
-      if (!f || !onYouTubeCdn(f.video)) return fail("This quality isn't available for this video.", 404);
-      if (f.video.size && f.video.size > MAX_BYTES) return fail("This file is larger than 500 MB.", 413);
-      const fetched = await fetch(f.video.url, { signal: req.signal, headers: range && /^bytes=\d*-\d*$/.test(range) ? { Range: range } : {} }).catch(() => null);
+      const f = r.ok ? (q === "audio" ? r.info.audio : r.info.best["360"]?.video ?? null) : null;
+      if (!f || !onYouTubeCdn(f)) return fail("This quality isn't available for this video.", 404);
+      if (f.size && f.size > MAX_BYTES) return fail("This file is larger than 500 MB.", 413);
+      const fetched = await fetch(f.url, { signal: req.signal, headers: range && /^bytes=\d*-\d*$/.test(range) ? { Range: range } : {} }).catch(() => null);
       // Redirects are followed only while they stay on googlevideo.com.
       const up = fetched && MEDIA_HOST.test(new URL(fetched.url).hostname) ? fetched : null;
       if (up && (up.status === 200 || up.status === 206) && up.body) {
-        const h = new Headers({ "Content-Type": "video/mp4", "Content-Disposition": disposition(name), "Accept-Ranges": "bytes", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+        const h = new Headers({ "Content-Type": q === "audio" ? "audio/mp4" : "video/mp4", "Content-Disposition": disposition(name), "Accept-Ranges": "bytes", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
         for (const k of ["content-length", "content-range"]) { const v = up.headers.get(k); if (v) h.set(k, v); }
         return new Response(up.body, { status: up.status, headers: h });
       }
@@ -97,7 +100,7 @@ export async function GET(req: Request) {
     return fail("YouTube refused the download. Please try again.", 502);
   }
 
-  let f = r.info.best["720"];
+  let f = r.info.best[q];
   // Before merging, make sure YouTube serves both links; if it refuses them, extract fresh links once.
   for (let attempt = 0; attempt < 2; attempt++) {
     if (!f?.audio || !onYouTubeCdn(f.video) || !onYouTubeCdn(f.audio)) return fail("This quality isn't available for this video.", 404);
@@ -107,7 +110,7 @@ export async function GET(req: Request) {
     console.warn("[youtube] links refused before merge, extracting again", id);
     forget(id); r = await getYouTubeInfo(id);
     if (!r.ok) return fail(r.reason, 422);
-    f = r.info.best["720"];
+    f = r.info.best[q];
   }
   if (!f?.audio) return fail("This quality isn't available for this video.", 404);
   if ((f.video.size ?? 0) + (f.audio.size ?? 0) > MAX_BYTES) return fail("This file is larger than 500 MB.", 413);
