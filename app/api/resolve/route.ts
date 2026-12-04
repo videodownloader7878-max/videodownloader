@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getToolStatus, unavailableResponse } from "@/lib/toolStatus";
 import { fetchFacebookVideo } from "@/lib/social/facebook";
 import { EMBED_SLUGS, resolveEmbed, instagramCode, twitterId } from "@/lib/embed/providers";
-import { resolveInstagram, resolveTikTok, resolveTwitter } from "@/lib/social/services";
+import { GENERIC_SLUGS, resolveGeneric, resolveInstagram, resolveTikTok, resolveTwitter } from "@/lib/social/services";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function POST(req: Request) {
@@ -52,6 +52,20 @@ export async function POST(req: Request) {
     const notice = e.ok ? (svc.gone ? `This ${adapter.platform} video can’t be downloaded: it may be private or removed.` : `Downloading isn’t possible for this video right now. Please try again in a few minutes.`) + " You can still watch it below." : undefined;
     return NextResponse.json({ platform: adapter.platform, preview, limitation: e.ok ? adapter.limitation : e.reason, alternatives: adapter.alternatives, embed: e.ok ? e.embed : null, notice },
       { headers: { "Cache-Control": "no-store" } });
+  }
+
+  // Pinterest, Vimeo, Dailymotion, Reddit, Threads, LinkedIn: downloads through Cobalt and, for Threads and LinkedIn, the public post page.
+  if ((GENERIC_SLUGS as readonly string[]).includes(slug)) {
+    const svc = await resolveGeneric(slug, url, req.url);
+    if (svc.ok) {
+      const d = svc.download;
+      const preview = d.thumbnail ? { title: d.title, author: svc.author, thumbnail: d.thumbnail } : null;
+      return NextResponse.json({ platform: adapter.platform, preview, limitation: adapter.limitation, alternatives: adapter.alternatives, download: d },
+        { headers: { "Cache-Control": "no-store" } });
+    }
+    console.warn(`[resolve] ${slug} download sources failed gone=${svc.gone}`);
+    const why = svc.gone ? `This ${adapter.platform} video can’t be downloaded: it may be private, removed, or need a login. Only public videos work.` : `We couldn’t fetch this ${adapter.platform} video right now. Please try again in a few minutes.`;
+    return NextResponse.json({ platform: adapter.platform, preview: null, limitation: why, alternatives: adapter.alternatives }, { headers: { "Cache-Control": "no-store" } });
   }
 
   let preview: { title: string; author: string | null; thumbnail: string | null } | null = null;
