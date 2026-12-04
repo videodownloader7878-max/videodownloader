@@ -21,11 +21,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const s = await getSetting("seo", SEO_DEFAULTS);
   const ga = /^G-[A-Z0-9]{4,14}$/.test(s.ga_id) ? s.ga_id : null;
+  const gtm = /^GTM-[A-Z0-9]{4,12}$/.test(s.ga_id) ? s.ga_id : null;
   const org = s.org_name ? { "@context": "https://schema.org", "@type": "Organization", name: s.org_name, logo: s.org_logo || undefined, email: s.org_email || undefined, sameAs: lines(s.social_profiles).filter((u) => u.startsWith("https://")) } : null;
   return (
     <html lang="en" data-theme="dark" className={poppins.variable}>
-      <body><Tracker />{children}
+      <body>{gtm && <noscript><iframe src={`https://www.googletagmanager.com/ns.html?id=${gtm}`} height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" /></noscript>}<Tracker />{children}
         {org && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(org).replace(/</g, "\\u003c") }} />}
+        {gtm && <Script id="gtm" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];window.dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=document.getElementsByTagName('script')[0],j=document.createElement('script');j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id=${gtm}';f.parentNode.insertBefore(j,f);`}</Script>}
         {ga && <><Script src={`https://www.googletagmanager.com/gtag/js?id=${ga}`} strategy="afterInteractive" /><Script id="ga" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${ga}');`}</Script></>}
       </body>
     </html>
