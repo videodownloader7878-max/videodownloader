@@ -128,4 +128,3 @@ export default async function Slug({ params }: { params: { slug: string } }) {
     <p className="cx-cta">Questions about this page? <Link href="/contact">Contact us</Link>.</p>
   </main><Footer /></>);
 }
-
