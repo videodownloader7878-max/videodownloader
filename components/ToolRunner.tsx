@@ -70,3 +70,4 @@ export default function ToolClient({ slug, platform }: { slug: string; platform:
     </div>}
   </>);
 }
+
