@@ -39,7 +39,7 @@ export default function ToolClient({ slug, platform }: { slug: string; platform:
     // Some download services send the file without a content type; the button says MP4, so it is saved as one.
     // The title is shortened so the quality label survives the 80-character name limit (HD and SD get different names).
     const name = via ? `${title.slice(0, 50).trim()} ${o.label}` : `${title} ${o.label}`;
-    try { await downloadMedia(o.url, safeFilename(name), via === "service" ? "video/mp4" : undefined); }
+    try { await downloadMedia(o.url, safeFilename(name), via === "service" ? (o.format === "MP3" ? "audio/mpeg" : "video/mp4") : undefined); }
     catch (err) {
       if (err instanceof DownloadError && (err.reason === "cors" || err.reason === "size")) setNotice({ text: `${err.message} Open the file directly instead:`, url: o.url });
       else setNotice({ text: err instanceof Error ? err.message : "Download failed.", url: o.url });
