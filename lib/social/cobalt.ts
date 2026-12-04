@@ -8,7 +8,8 @@
 //
 // Same list as Social_Media_Downloader uses; every entry was checked to answer without a challenge (no Turnstile).
 export const COBALT_INSTANCES = ["https://co.otomir23.me/", "https://rue-cobalt.xenon.zone/", "https://cobaltapi.cjs.nz/"];
-export type CobaltQuality = "max" | "1080" | "720" | "480" | "360";
+// "audio" asks Cobalt for the soundtrack only, as an MP3.
+export type CobaltQuality = "max" | "1080" | "720" | "480" | "360" | "audio";
 export type CobaltResult = { ok: true; url: string; filename: string | null; kind: "tunnel" | "redirect" } | { ok: false; gone: boolean };
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -45,8 +46,10 @@ async function one(instance: string, url: string, quality: CobaltQuality, fetche
   const r = await post(instance, {
     method: "POST", cache: "no-store",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
-    // H.264 in MP4 so the file plays everywhere, including iPhones.
-    body: JSON.stringify({ url, videoQuality: quality, youtubeVideoCodec: "h264", filenameStyle: "basic", downloadMode: "auto" }),
+    // Video: H.264 in MP4 so the file plays everywhere, including iPhones. Audio: MP3.
+    body: JSON.stringify(quality === "audio"
+      ? { url, downloadMode: "audio", audioFormat: "mp3", audioBitrate: "128", filenameStyle: "basic" }
+      : { url, videoQuality: quality, youtubeVideoCodec: "h264", filenameStyle: "basic", downloadMode: "auto" }),
   }, fetcher, wait);
   if (!r) return "retry";
   const j = await r.json().catch(() => null) as { status?: string; url?: string; filename?: string; error?: { code?: string }; picker?: Array<{ type?: string; url?: string }> } | null;
