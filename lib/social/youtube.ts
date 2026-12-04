@@ -5,9 +5,12 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-export type YtQuality = "720" | "360";
+export type YtQuality = "1080" | "720" | "480" | "360";
+export const YT_QUALITIES: YtQuality[] = ["1080", "720", "480", "360"];
 export type YtFormat = { url: string; size: number | null; height: number | null };
-export type YtInfo = { id: string; title: string; thumbnail: string | null; duration: number | null; best: Record<YtQuality, { video: YtFormat; audio?: YtFormat } | null> };
+// best: one entry per video quality (360 is a single file; the others are video + separate audio that our server merges).
+// audio: the AAC (M4A) track on its own, offered as an audio-only download.
+export type YtInfo = { id: string; title: string; thumbnail: string | null; duration: number | null; best: Record<YtQuality, { video: YtFormat; audio?: YtFormat } | null>; audio: YtFormat | null };
 export type YtResult = { ok: true; info: YtInfo } | { ok: false; reason: string };
 
 export const YT_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -59,16 +62,30 @@ const usable = (f: RawFormat) => {
   try { return MEDIA_HOST.test(new URL(f.url).hostname); } catch { return false; }
 };
 
-// Picks H.264 + AAC MP4 formats that play everywhere: a single file (360p or lower) and a 720p-or-lower video with
-// separate audio that our server merges into one MP4.
+const isAvc = (f: RawFormat) => String(f.vcodec ?? "").startsWith("avc1");
+const bestAudio = (fs: RawFormat[]) => fs.filter((f) => f.vcodec === "none" && f.ext === "m4a" && String(f.acodec ?? "").startsWith("mp4a")).sort((a, b) => (b.filesize ?? 0) - (a.filesize ?? 0))[0];
+
+// Picks H.264 + AAC MP4 formats that play everywhere: a single file (360p or lower) and, for 480p / 720p / 1080p, the best
+// H.264 video at or below that height with separate audio that our server merges into one MP4. Each button is a different
+// resolution: a tier that would repeat the one below it (a video with no 1080p, say) is left out. AV1 / VP9 are never used.
 export function pickFormats(raw: RawInfo): YtInfo["best"] {
   const fs = (raw.formats ?? []).filter(usable);
-  const isAvc = (f: RawFormat) => String(f.vcodec ?? "").startsWith("avc1");
   const single = fs.filter((f) => isAvc(f) && String(f.acodec ?? "").startsWith("mp4a") && f.ext === "mp4").sort((a, b) => side(b) - side(a))[0];
-  const audio = fs.filter((f) => f.vcodec === "none" && f.ext === "m4a" && String(f.acodec ?? "").startsWith("mp4a")).sort((a, b) => (b.filesize ?? 0) - (a.filesize ?? 0))[0];
-  const video = fs.filter((f) => isAvc(f) && f.acodec === "none" && f.ext === "mp4" && side(f) <= 720).sort((a, b) => side(b) - side(a))[0];
-  const hd = video && audio && side(video) > (single ? side(single) : 0) ? { video: fmt(video), audio: fmt(audio) } : null;
-  return { "720": hd, "360": single ? { video: fmt(single) } : null };
+  const audio = bestAudio(fs);
+  const videos = fs.filter((f) => isAvc(f) && f.acodec === "none" && f.ext === "mp4").sort((a, b) => side(b) - side(a));
+  const out: YtInfo["best"] = { "1080": null, "720": null, "480": null, "360": single ? { video: fmt(single) } : null };
+  let last = single ? side(single) : 0;
+  for (const q of ["480", "720", "1080"] as const) {
+    const v = videos.find((f) => side(f) <= Number(q));
+    if (v && audio && side(v) > last) { out[q] = { video: fmt(v), audio: fmt(audio) }; last = side(v); }
+  }
+  return out;
+}
+
+// The audio-only download: the AAC track as an M4A file, relayed as-is (no re-encoding).
+export function pickAudio(raw: RawInfo): YtFormat | null {
+  const a = bestAudio((raw.formats ?? []).filter(usable));
+  return a ? fmt(a) : null;
 }
 
 export function mapError(stderr: string): string {
@@ -106,9 +123,9 @@ export async function getYouTubeInfo(id: string, run = runYtDlp): Promise<YtResu
   else if (raw.is_live || raw.live_status === "is_live" || raw.live_status === "is_upcoming") value = { ok: false, reason: LIVE };
   else if ((raw.duration ?? 0) > MAX_DURATION_S) value = { ok: false, reason: TOO_LONG };
   else {
-    const best = pickFormats(raw);
-    value = best["360"] || best["720"]
-      ? { ok: true, info: { id, title: (raw.title ?? "YouTube video").slice(0, 200), thumbnail: typeof raw.thumbnail === "string" && raw.thumbnail.startsWith("https://") ? raw.thumbnail : null, duration: raw.duration ?? null, best } }
+    const best = pickFormats(raw), audio = pickAudio(raw);
+    value = YT_QUALITIES.some((q) => best[q]) || audio
+      ? { ok: true, info: { id, title: (raw.title ?? "YouTube video").slice(0, 200), thumbnail: typeof raw.thumbnail === "string" && raw.thumbnail.startsWith("https://") ? raw.thumbnail : null, duration: raw.duration ?? null, best, audio } }
       : { ok: false, reason: NO_FORMAT };
   }
   // Media links expire after a few hours; keep results briefly and only on this server instance (links are tied to its IP).
