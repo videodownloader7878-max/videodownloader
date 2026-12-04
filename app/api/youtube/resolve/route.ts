@@ -11,7 +11,7 @@ import { limited } from "@/lib/rateLimit";
 import { sameOrigin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getToolStatus, unavailableResponse } from "@/lib/toolStatus";
-import { getYouTubeInfo, youtubeVideoId, toolsInstalled, NOT_INSTALLED } from "@/lib/social/youtube";
+import { getYouTubeInfo, youtubeVideoId, toolsInstalled, NOT_INSTALLED, YT_QUALITIES } from "@/lib/social/youtube";
 import { resolveYouTubeService } from "@/lib/social/services";
 import { resolveEmbed } from "@/lib/embed/providers";
 
@@ -60,12 +60,14 @@ export async function POST(req: Request) {
   if (!r.ok) return fallback(r.reason);
   const { info } = r;
   const sum = (a: number | null, b: number | null | undefined) => (a == null || b == null ? null : a + b);
-  const options = (["720", "360"] as const).flatMap((q) => {
+  const options = YT_QUALITIES.flatMap((q) => {
     const f = info.best[q];
     if (!f) return [];
     // Absolute same-origin link: the browser download helper needs a full URL.
     return [{ label: `${f.video.height ?? q}p`, url: new URL(`/api/youtube/file?id=${id}&q=${q}`, req.url).href, size: f.audio ? sum(f.video.size, f.audio.size) : f.video.size, format: "MP4" }];
   });
+  // Audio only: the AAC track as an M4A file.
+  if (info.audio) options.push({ label: "Audio", url: new URL(`/api/youtube/file?id=${id}&q=audio`, req.url).href, size: info.audio.size, format: "M4A" });
   return NextResponse.json({ ...base, preview: { title: info.title, author: null, thumbnail: info.thumbnail }, limitation: adapter.limitation,
     download: { title: info.title, thumbnail: info.thumbnail, options, via: "server" } }, { headers });
 }
