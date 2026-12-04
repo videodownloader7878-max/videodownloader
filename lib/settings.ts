@@ -36,3 +36,4 @@ export async function getGeneralFresh(): Promise<General> {
   catch { return GENERAL_DEFAULTS; }
 }
 export const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+
