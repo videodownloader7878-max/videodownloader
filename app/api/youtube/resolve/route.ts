@@ -71,3 +71,4 @@ export async function POST(req: Request) {
   return NextResponse.json({ ...base, preview: { title: info.title, author: null, thumbnail: info.thumbnail }, limitation: adapter.limitation,
     download: { title: info.title, thumbnail: info.thumbnail, options, via: "server" } }, { headers });
 }
+
