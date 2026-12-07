@@ -128,8 +128,12 @@ export default async function Slug({ params }: { params: { slug: string } }) {
   const p = await loadPage(params.slug);
   if (!p) notFound();
   const badge = params.slug === "about" ? "About us" : ["privacy-policy", "terms", "copyright-policy", "dmca"].includes(params.slug) ? "Legal" : undefined;
-  return (<><Header /><main className="wrap toolpage cx"><PageHead badge={badge} title={p.page.title} meta>Last updated {new Date(p.page.updated_at).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</PageHead>
-    <article className="cx-doc"><div className="prose" dangerouslySetInnerHTML={{ __html: clean(p.page.content) }} /></article>
+  // Give every section heading an anchor and build a short "On this page" list (ids are added after sanitising, so they are ours).
+  const toc: { id: string; text: string }[] = [];
+  const html = clean(p.page.content).replace(/<h2>([\s\S]*?)<\/h2>/g, (_m, inner: string) => { const id = `s${toc.length + 1}`; toc.push({ id, text: inner.replace(/<[^>]+>/g, "").trim() }); return `<h2 id="${id}">${inner}</h2>`; });
+  return (<><Header /><main className="wrap toolpage cx cx-page"><PageHead badge={badge} title={p.page.title} meta>Last updated {new Date(p.page.updated_at).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</PageHead>
+    {toc.length >= 4 && <div className="cx-toc" role="navigation" aria-label="On this page"><strong>On this page</strong><ol>{toc.map((t) => <li key={t.id}><a href={`#${t.id}`}>{t.text}</a></li>)}</ol></div>}
+    <article className="cx-doc"><div className="prose" dangerouslySetInnerHTML={{ __html: html }} /></article>
     <p className="cx-cta">Questions about this page? <Link href="/contact">Contact us</Link>.</p>
   </main><Footer /></>);
 }
