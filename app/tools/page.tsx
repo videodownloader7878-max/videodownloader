@@ -58,89 +58,95 @@ const jsonLd = {
 };
 const bySlug = (s: string) => tools.find((t) => t.slug === s)!;
 
+const whyItems: [string, string, string][] = [
+  ["▣", "Dedicated platform pages", "Each platform has its own page with the notes, limits and instructions that apply to it."],
+  ["⇄", "Simple navigation", "Move between tools without searching through unrelated websites."],
+  ["⌂", "Works in your browser", "Use a desktop, tablet or phone browser. There is nothing to install."],
+  ["♫", "More than downloads", "Platform tools, audio conversion and authorized downloads sit side by side."],
+  ["✎", "Clear instructions", "Every tool page explains its purpose, supported links and limits."],
+  ["✓", "Responsible by design", "Only public content is supported, and we never bypass logins or privacy settings."],
+];
+
 export default function AllTools() {
   return (<>
     <Header />
-    <main className="wrap toolpage tools-all cx" style={{ maxWidth: 1120 }}>
+    <main className="wrap toolpage tools-all cx tl-wrap" style={{ maxWidth: 1120 }}>
       <PageHead badge="All Tools" title="All Video Downloader Tools – Explore Online Video Tools in One Place">
         Platform-specific video tools and media utilities, gathered in one place so you can find the right one quickly.
       </PageHead>
 
-      <section className="cx-sec" style={{ maxWidth: 760, margin: "0 auto 24px" }}>
+      <div className="tl-intro">
         <p>Looking for the right online video downloader? <strong>VideoDownloaderZ</strong> brings together tools for YouTube, Facebook, Instagram, TikTok and more, along with a video to MP3 converter.</p>
         <p>Choose a tool, paste a link to a public video, and follow the instructions on its page.</p>
-      </section>
+      </div>
 
       <section className="panel" aria-label="All tools">
-        <h2>Explore all VideoDownloaderZ tools</h2>
+        <h2>Pick a tool to get started</h2>
+        <p className="sub">13 free tools. Tap one to open it.</p>
         <div className="grid">{tools.map((t) => (<Link key={t.slug} className="tool" href={`/${t.slug}`}><span className="ic" style={{ background: t.bg }}>{t.glyph}</span><span>{t.name}</span><em>›</em></Link>))}</div>
       </section>
 
-      <div style={{ maxWidth: 820, margin: "0 auto" }}>
+      <h2 className="tl-h">What each tool does</h2>
+      <p className="tl-sub">A quick look at every tool, what it supports and where to start.</p>
+      <div className="tl-cards">
         {tools.map((t, i) => { const d = info[t.slug]; return (
-          <section className="cx-sec" key={t.slug} id={t.slug}>
-            <h2>{i + 1}. {d.title}</h2>
+          <article className="tl-card" key={t.slug} id={t.slug}>
+            <div className="tl-top">
+              <span className="tl-ic" style={{ background: t.bg }}>{t.glyph}</span>
+              <div><div className="tl-num">Tool {String(i + 1).padStart(2, "0")}</div><h3>{d.title}</h3></div>
+            </div>
             <p>{d.blurb}</p>
-            <ul>{d.features.map((f) => <li key={f}>{f}</li>)}</ul>
-            <p><strong>Related searches:</strong> {d.keywords}.</p>
-            <p><Link href={`/${t.slug}`}><strong>Open the {t.name} →</strong></Link></p>
-          </section>); })}
-
-        <section className="cx-sec">
-          <h2>How to choose the right tool</h2>
-          <p>Pick the tool by where your video is hosted and what you want to do with it.</p>
-          <div className="prose" style={{ maxWidth: "none" }}>
-            <table><thead><tr><th>Your requirement</th><th>Recommended tool</th></tr></thead>
-              <tbody>{guide.map(([need, slug]) => <tr key={slug}><td>{need}</td><td><Link href={`/${slug}`}>{bySlug(slug).name}</Link></td></tr>)}</tbody></table>
-          </div>
-        </section>
-
-        <section className="cx-sec">
-          <h2>How to use VideoDownloaderZ tools</h2>
-          <ol className="cx-steps">
-            <li>Select the tool that matches your platform or task.</li>
-            <li>Open the original video or post and copy its link. Make sure you have permission to use the content.</li>
-            <li>Paste the link into the input box on the tool page.</li>
-            <li>Press Check link and let the tool see whether the link is supported.</li>
-            <li>If it is, review the options shown and follow the instructions to finish.</li>
-          </ol>
-        </section>
-
-        <section className="cx-sec">
-          <h2>Why use several video tools in one place?</h2>
-          <ul>
-            <li><strong>Dedicated platform pages:</strong> each platform has its own page with the notes that apply to it.</li>
-            <li><strong>Simple navigation:</strong> move between tools without searching unrelated sites.</li>
-            <li><strong>Works in your browser:</strong> use a desktop, tablet or phone browser. No install needed.</li>
-            <li><strong>More than downloads:</strong> platform tools, audio conversion and authorized downloads sit side by side.</li>
-            <li><strong>Clear instructions:</strong> every tool page explains its purpose, supported links and limits.</li>
-          </ul>
-        </section>
-
-        <section className="cx-sec">
-          <h2>Copyright and responsible-use guidelines</h2>
-          <p>Before you download or convert any online video, please:</p>
-          <ul>
-            <li>Make sure you own the content or have the copyright owner’s permission.</li>
-            <li>Respect creators’ intellectual property rights.</li>
-            <li>Follow the original platform’s terms and conditions.</li>
-            <li>Do not try to download private or restricted content.</li>
-            <li>Do not bypass DRM, logins or other access restrictions.</li>
-            <li>Follow the licence terms for public-domain and openly licensed media.</li>
-          </ul>
-          <p>A video being available online does not mean it is free to download, share or reuse. You are responsible for making sure your use complies with the law. See our <Link href="/terms">Terms and Conditions</Link> and <Link href="/copyright-policy">Copyright Policy</Link>.</p>
-        </section>
-
-        <section className="cx-sec">
-          <h2>Frequently asked questions</h2>
-          <div className="cx-faq">{faqs.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}</div>
-        </section>
-
-        <section className="cx-sec">
-          <h2>Explore more from VideoDownloaderZ</h2>
-          <p>Start with the tool that matches your platform. Learn more <Link href="/about">about us</Link>, read our <Link href="/privacy-policy">Privacy Policy</Link>, or <Link href="/contact">get in touch</Link> if something is not working.</p>
-        </section>
+            <ul className="tl-feats">{d.features.map((f) => <li key={f}>{f}</li>)}</ul>
+            <p className="tl-kw"><strong>Related searches:</strong> {d.keywords}.</p>
+            <Link className="btn" href={`/${t.slug}`}>Open tool →</Link>
+          </article>); })}
       </div>
+
+      <h2 className="tl-h">How to choose the right tool</h2>
+      <p className="tl-sub">Pick the tool by where your video is hosted and what you want to do with it.</p>
+      <div className="tl-tablewrap">
+        <table className="tl-table"><thead><tr><th>Your requirement</th><th>Recommended tool</th></tr></thead>
+          <tbody>{guide.map(([need, slug]) => <tr key={slug}><td>{need}</td><td><Link href={`/${slug}`}>{bySlug(slug).name} →</Link></td></tr>)}</tbody></table>
+      </div>
+
+      <h2 className="tl-h">How to use VideoDownloaderZ tools</h2>
+      <p className="tl-sub">Five quick steps from link to result.</p>
+      <ol className="tl-steps">
+        <li><strong>Select a tool</strong><br />Choose the one that matches your platform or task.</li>
+        <li><strong>Copy the link</strong><br />Open the video or post and copy its URL. Make sure you have permission.</li>
+        <li><strong>Paste it</strong><br />Put the link in the input box on the tool page.</li>
+        <li><strong>Check the link</strong><br />Press Check link to see whether it is supported.</li>
+        <li><strong>Follow the options</strong><br />Review what is shown and follow the instructions.</li>
+      </ol>
+
+      <h2 className="tl-h">Why use several video tools in one place?</h2>
+      <p className="tl-sub">Finding a suitable tool for every platform takes time. We keep them together.</p>
+      <div className="tl-why">{whyItems.map(([ic, h, p]) => <div key={h}><b>{ic}</b><h3>{h}</h3><p>{p}</p></div>)}</div>
+
+      <section className="tl-note" style={{ marginTop: 56 }}>
+        <h2>Copyright and responsible-use guidelines</h2>
+        <p>Before you download or convert any online video, please keep these points in mind.</p>
+        <ul>
+          <li>Make sure you own the content or have the copyright owner’s permission.</li>
+          <li>Respect creators’ intellectual property rights.</li>
+          <li>Follow the original platform’s terms and conditions.</li>
+          <li>Do not try to download private or restricted content.</li>
+          <li>Do not bypass DRM, logins or other access restrictions.</li>
+          <li>Follow the licence terms for public-domain and openly licensed media.</li>
+        </ul>
+        <p>A video being available online does not mean it is free to download, share or reuse. You are responsible for making sure your use complies with the law. See our <Link href="/terms">Terms and Conditions</Link> and <Link href="/copyright-policy">Copyright Policy</Link>.</p>
+      </section>
+
+      <h2 className="tl-h">Frequently asked questions</h2>
+      <p className="tl-sub">Quick answers to the questions we hear most.</p>
+      <div className="tl-faq">{faqs.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}</div>
+
+      <section className="tl-cta">
+        <h2>Ready to get started?</h2>
+        <p>Start with the tool that matches your platform. You can also learn more <Link href="/about">about us</Link>, read our <Link href="/privacy-policy">Privacy Policy</Link>, or get in touch if something is not working.</p>
+        <Link className="btn" href="/youtube-downloader">Try the YouTube tool →</Link>
+        <Link className="btn alt" href="/contact">Contact us</Link>
+      </section>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
     </main>
     <Footer />
