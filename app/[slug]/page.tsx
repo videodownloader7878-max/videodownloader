@@ -17,6 +17,7 @@ import { GENERIC_SLUGS } from "@/lib/social/services";
 import { getSupabase } from "@/lib/supabase";
 import { clean } from "@/lib/sanitize";
 import AdSlot from "@/components/AdSlot";
+import { canon } from "@/lib/seo";
 export const revalidate = 60;
 export const generateStaticParams = () => tools.map((t) => ({ slug: t.slug }));
 type Seo = Record<string, any> | null;
@@ -49,12 +50,12 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     const tc = toolContent[t.tool.slug];
     const name = tc?.h1 ?? t.row?.name ?? t.tool.name;
     const description = t.seo?.meta_description ?? tc?.metaDescription ?? t.row?.description ?? (t.tool.slug === "facebook-downloader" ? "Download public Facebook videos and reels in HD or SD as MP4. Free, fast and no sign-up." : t.tool.slug === "youtube-downloader" ? "Download public YouTube videos and Shorts as MP4 in up to 720p. Free, no sign-up." : EMBED_SLUGS[t.tool.slug] ? `Paste a ${adapters[t.tool.slug].platform} link and watch it in ${adapters[t.tool.slug].platform}’s official player. Free, no sign-up.` : (GENERIC_SLUGS as readonly string[]).includes(t.tool.slug) ? `Download public ${adapters[t.tool.slug].platform} videos as MP4. Free, fast and no sign-up.` : `${name}: check a link, see what the platform allows and find official alternatives.`);
-    return { title: t.seo?.seo_title ?? tc?.seoTitle ?? `${name} – VideoDownloaderZ`, description, alternates: t.seo?.canonical_url ? { canonical: t.seo.canonical_url } : undefined, robots: robots(t.seo),
+    return { title: t.seo?.seo_title ?? tc?.seoTitle ?? `${name} – VideoDownloaderZ`, description, alternates: { canonical: canon(`/${t.tool.slug}`, t.seo?.canonical_url) }, robots: robots(t.seo),
       openGraph: { title: t.seo?.og_title ?? name, description: t.seo?.og_description ?? description, images: t.seo?.og_image ? [t.seo.og_image] : undefined } };
   }
   const p = await loadPage(params.slug);
   if (!p) return {};
-  return { title: p.seo?.seo_title ?? `${p.page.title} – VideoDownloaderZ`, description: p.seo?.meta_description ?? undefined, alternates: p.seo?.canonical_url ? { canonical: p.seo.canonical_url } : undefined, robots: robots(p.seo),
+  return { title: p.seo?.seo_title ?? `${p.page.title} – VideoDownloaderZ`, description: p.seo?.meta_description ?? undefined, alternates: { canonical: canon(`/${params.slug}`, p.seo?.canonical_url) }, robots: robots(p.seo),
     openGraph: { title: p.seo?.og_title ?? p.page.title, description: p.seo?.og_description ?? undefined, images: p.seo?.og_image ? [p.seo.og_image] : undefined } };
 }
 export default async function Slug({ params }: { params: { slug: string } }) {
