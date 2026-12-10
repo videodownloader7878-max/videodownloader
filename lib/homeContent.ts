@@ -2,7 +2,7 @@
 export const HOME_SEO = {
   title: "Free Online Video Downloader – 13 Video Tools | VideoDownloaderZ",
   description: "Explore VideoDownloaderZ online video tools for YouTube, Facebook, Instagram, TikTok, X, Pinterest, Vimeo, Reddit and more. Find the right video tool in one place.",
-  canonical: "https://videodownloaderz.com/",
+  canonical: "https://www.videodownloaderz.com/", // not used for the tag any more: app/page.tsx builds it with canon("/")
   h1Sub: "All Your Video Tools in One Place",
   intro: [
   "Looking for an easy way to work with online videos? VideoDownloaderZ brings together a collection of online video tools for popular social media platforms and video websites.",
