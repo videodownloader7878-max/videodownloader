@@ -8,10 +8,11 @@ import { getSetting, HOME_DEFAULTS } from "@/lib/settings";
 import { HOME_SEO } from "@/lib/homeContent";
 import { HomeIntro, HomeAllTools, HomeGuide, HomeFaq, HomeResponsible, HomeFinalCta } from "@/components/HomeSeo";
 import type { Metadata } from "next";
+import { canon } from "@/lib/seo";
 export const revalidate = 60;
 export const metadata: Metadata = {
-  title: { absolute: HOME_SEO.title }, description: HOME_SEO.description, alternates: { canonical: HOME_SEO.canonical },
-  openGraph: { title: HOME_SEO.title, description: HOME_SEO.description, url: HOME_SEO.canonical, type: "website" },
+  title: { absolute: HOME_SEO.title }, description: HOME_SEO.description, alternates: { canonical: canon("/") },
+  openGraph: { title: HOME_SEO.title, description: HOME_SEO.description, url: canon("/"), type: "website" },
 };
 const orbit: { s: React.CSSProperties; bg: string; c: string }[] = [
   { s: { left: "8%", top: 30, animationDelay: "-1s" }, bg: "#f00", c: "▶" }, { s: { left: "38%", top: 0, animationDelay: "-2s" }, bg: "#1877f2", c: "f" },
