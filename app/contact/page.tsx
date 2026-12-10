@@ -1,9 +1,10 @@
+import { canon } from "@/lib/seo";
 import Header from "@/components/SiteHeader";
 import Footer from "@/components/SiteFooter";
 import ContactForm from "@/components/ContactForm";
 import { getSetting, GENERAL_DEFAULTS } from "@/lib/settings";
 export const revalidate = 60;
-export const metadata = { title: "Contact – VideoDownloaderZ", description: "Questions, feedback, a problem with a tool, or a copyright request? Send a message to the VideoDownloaderZ team." };
+export const metadata = { alternates: { canonical: canon("/contact") }, title: "Contact – VideoDownloaderZ", description: "Questions, feedback, a problem with a tool, or a copyright request? Send a message to the VideoDownloaderZ team." };
 const ways: [string, string, string][] = [
   ["✦", "Questions and feedback", "Tell us what you’d like to see or what could work better."],
   ["⚠", "Problem with a tool", "Name the tool, what you did and what happened."],
