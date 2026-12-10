@@ -8,4 +8,10 @@ const headers = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "Content-Security-Policy-Report-Only", value: csp },
 ];
-export default { experimental: { serverComponentsExternalPackages: ["mammoth"] }, async headers() { return [{ source: "/:path*", headers }]; } };
+// Old / guessed tool URLs that used to 404 -> real tool pages (permanent). Keep in sync with LEGACY_SLUGS in lib/seo.ts.
+const legacy = { "facebook-video-downloader": "facebook-downloader", "instagram-video-downloader": "instagram-downloader", "youtube-video-downloader": "youtube-downloader" };
+export default {
+  experimental: { serverComponentsExternalPackages: ["mammoth"] },
+  async headers() { return [{ source: "/:path*", headers }]; },
+  async redirects() { return Object.entries(legacy).map(([from, to]) => ({ source: `/${from}`, destination: `/${to}`, permanent: true })); },
+};
