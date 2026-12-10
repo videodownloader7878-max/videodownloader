@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { canon } from "@/lib/seo";
 import Header from "@/components/SiteHeader";
 import Footer from "@/components/SiteFooter";
 import PageHead from "@/components/PageHead";
@@ -8,7 +9,7 @@ import { tools } from "@/lib/tools";
 export const metadata: Metadata = {
   title: "All Video Downloader Tools – 13 Free Online Tools │ VideoDownloaderZ",
   description: "Explore VideoDownloaderZ tools for YouTube, Facebook, Instagram, TikTok, X, Pinterest, Vimeo, Reddit and more. Find video downloaders and audio conversion tools.",
-  alternates: { canonical: "/tools" },
+  alternates: { canonical: canon("/tools") },
 };
 
 // What each tool really does today (kept in step with lib/adapters.ts, lib/toolContent.ts and the tool components).
