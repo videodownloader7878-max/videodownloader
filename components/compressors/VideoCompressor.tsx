@@ -55,11 +55,17 @@ export default function VideoCompressor() {
       const [{ FFmpeg }, { fetchFile }] = await Promise.all([import("@ffmpeg/ffmpeg"), import("@ffmpeg/util")]);
       stage = "load"; f = new FFmpeg(); ff.current = f;
       await f.load({ coreURL: "/ffmpeg/ffmpeg-core.js", wasmURL: "/ffmpeg/ffmpeg-core.wasm" });
-      stage = "read"; await f.writeFile(inName, await fetchFile(file));
+      // Mount the file instead of copying it into FFmpeg's memory: this keeps big videos from exhausting memory ("Aborted()").
+      stage = "read"; let inPath = inName;
+      try {
+        await f.createDir("/in");
+        if (!(await f.mount("WORKERFS" as never, { files: [new File([file], inName)] }, "/in"))) throw new Error("mount");
+        inPath = `/in/${inName}`;
+      } catch { inPath = inName; await f.writeFile(inName, await fetchFile(file)); }
       // Read length and picture size from ffmpeg's own report.
       stage = "probe"; let log = ""; let probing = true;
       f.on("log", ({ message }) => { last = message; if (probing) log += message + "\n"; });
-      await f.exec(["-i", inName]); probing = false;
+      await f.exec(["-i", inPath]); probing = false;
       if (!/Video:/.test(log)) throw new Error("novideo");
       const d = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(log);
       const seconds = d ? +d[1] * 3600 + +d[2] * 60 + +d[3] : 0;
@@ -73,7 +79,7 @@ export default function VideoCompressor() {
         rate = ["-b:v", `${kbps}k`, "-maxrate", `${Math.round(kbps * 1.4)}k`, "-bufsize", `${kbps * 2}k`];
       } else rate = ["-crf", String(fits ? CRF.medium : CRF[quality])];
       stage = "encode"; f.on("progress", ({ progress }) => setPct(Math.max(0, Math.min(99, Math.round(progress * 100)))));
-      const code = await f.exec(["-i", inName, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", ...rate, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", `${AUDIO_KBPS}k`, "-sn", "-movflags", "+faststart", "out.mp4"]);
+      const code = await f.exec(["-i", inPath, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", ...rate, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", `${AUDIO_KBPS}k`, "-sn", "-movflags", "+faststart", "out.mp4"]);
       if (code !== 0) throw new Error("exec");
       const data = (await f.readFile("out.mp4")) as Uint8Array;
       const blob = new Blob([data as unknown as BlobPart], { type: "video/mp4" });
@@ -90,6 +96,7 @@ export default function VideoCompressor() {
       else if (m === "novideo") setError("No video track was found in this file.");
       else if (m === "noduration") setError("The length of this video could not be read. Try Manual quality instead.");
       else if (m.startsWith("long:")) setError(`This video is about ${m.slice(5)} min long, too long to reach ${targetMB} MB without very poor quality. Choose a bigger size, or trim the video first.`);
+      else if (/abort|memory/i.test(m + last)) setError("This device ran out of memory while compressing. Try a lower resolution (480p or 360p under Manual), a shorter or smaller video, close other tabs, or use a computer instead of a phone.");
       else setError(`Compression failed at the "${stage}" step${last ? ` (${last.slice(0, 120)})` : ""}${m && m !== "exec" ? ` [${m.slice(0, 80)}]` : ""}. The file may be damaged, in an unsupported format, or too big for this device's memory. Try a smaller file or lower resolution.`);
     } finally {
       try { await f?.deleteFile(inName); await f?.deleteFile("out.mp4"); } catch {}
