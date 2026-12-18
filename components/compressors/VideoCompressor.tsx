@@ -8,6 +8,18 @@ const AUDIO_KBPS = 96;
 const MIN_VIDEO_KBPS = 100; // below this the picture is not watchable
 const CRF = { low: 32, medium: 28, high: 24 } as const;
 type Out = { url: string; name: string; size: number };
+// Length of the video as the browser reads it (0 if it cannot). Lets FFmpeg skip its separate "probe" run.
+function elementDuration(file: File): Promise<number> {
+  return new Promise((res) => {
+    const v = document.createElement("video"); const u = URL.createObjectURL(file); v.preload = "metadata"; v.muted = true;
+    const done = (d: number) => { clearTimeout(t); URL.revokeObjectURL(u); v.removeAttribute("src"); v.load(); res(d); };
+    const t = setTimeout(() => done(0), 8000);
+    v.onloadedmetadata = () => done(isFinite(v.duration) && v.videoWidth > 0 ? v.duration : 0);
+    v.onerror = () => done(0);
+    v.src = u;
+  });
+}
+
 
 export default function VideoCompressor() {
   const [file, setFile] = useState<File | null>(null);
@@ -49,60 +61,84 @@ export default function VideoCompressor() {
     const gate = await allowStart("video-compressor");
     if (!gate.ok) { setBusy(false); setError(gate.error); return; }
     const inName = `input.${extOf(file.name).replace(/[^a-z0-9]/g, "").slice(0, 5) || "mp4"}`;
-    let f: FFmpeg | null = null;
-    let stage = "start", last = "";
-    try {
-      const [{ FFmpeg }, { fetchFile }] = await Promise.all([import("@ffmpeg/ffmpeg"), import("@ffmpeg/util")]);
-      stage = "load"; f = new FFmpeg(); ff.current = f;
-      await f.load({ coreURL: "/ffmpeg/ffmpeg-core.js", wasmURL: "/ffmpeg/ffmpeg-core.wasm" });
-      // Mount the file instead of copying it into FFmpeg's memory: this keeps big videos from exhausting memory ("Aborted()").
-      stage = "read"; let inPath = inName;
+    const maxH0 = goal === "custom" || goal === "manual" ? height : g0.maxHeight;
+    let stage = "start", last = "", info = `${fmtSize(file.size)}`;
+    const seconds0 = await elementDuration(file); // read the length with the browser, so FFmpeg needs only one run
+    if (seconds0) info += `, ${Math.round(seconds0)}s`;
+
+    // One full FFmpeg run. "lean" uses the lowest-memory settings and is only used as an automatic second try.
+    const attempt = async (lean: boolean): Promise<Blob> => {
+      let f: FFmpeg | null = null;
       try {
-        await f.createDir("/in");
-        if (!(await f.mount("WORKERFS" as never, { files: [new File([file], inName)] }, "/in"))) throw new Error("mount");
-        inPath = `/in/${inName}`;
-      } catch { inPath = inName; await f.writeFile(inName, await fetchFile(file)); }
-      // Read length and picture size from ffmpeg's own report.
-      stage = "probe"; let log = ""; let probing = true;
-      f.on("log", ({ message }) => { last = message; if (probing) log += message + "\n"; });
-      await f.exec(["-i", inPath]); probing = false;
-      if (!/Video:/.test(log)) throw new Error("novideo");
-      const d = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(log);
-      const seconds = d ? +d[1] * 3600 + +d[2] * 60 + +d[3] : 0;
-      const maxH = goal === "custom" || goal === "manual" ? height : g0.maxHeight;
-      const vf = maxH > 0 ? `scale=-2:'min(ih,${maxH})'` : "scale=trunc(iw/2)*2:trunc(ih/2)*2";
-      let rate: string[];
-      if (targetMode && !fits) {
-        if (!seconds) throw new Error("noduration");
-        const kbps = Math.min(6000, Math.floor((targetMB * MB * 0.9 * 8) / seconds / 1000) - AUDIO_KBPS);
-        if (kbps < MIN_VIDEO_KBPS) throw new Error(`long:${Math.round(seconds / 60)}`);
-        rate = ["-b:v", `${kbps}k`, "-maxrate", `${Math.round(kbps * 1.4)}k`, "-bufsize", `${kbps * 2}k`];
-      } else rate = ["-crf", String(fits ? CRF.medium : CRF[quality])];
-      stage = "encode"; f.on("progress", ({ progress }) => setPct(Math.max(0, Math.min(99, Math.round(progress * 100)))));
-      const code = await f.exec(["-i", inPath, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", ...rate, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", `${AUDIO_KBPS}k`, "-sn", "-movflags", "+faststart", "out.mp4"]);
-      if (code !== 0) throw new Error("exec");
-      const data = (await f.readFile("out.mp4")) as Uint8Array;
-      const blob = new Blob([data as unknown as BlobPart], { type: "video/mp4" });
+        const [{ FFmpeg }, { fetchFile }] = await Promise.all([import("@ffmpeg/ffmpeg"), import("@ffmpeg/util")]);
+        stage = "load"; f = new FFmpeg(); ff.current = f; f.on("log", ({ message }) => { last = message; });
+        await f.load({ coreURL: "/ffmpeg/ffmpeg-core.js", wasmURL: "/ffmpeg/ffmpeg-core.wasm" });
+        // Mount the file instead of copying it into FFmpeg's memory, so big videos do not exhaust it.
+        stage = "read"; let inPath = inName;
+        try {
+          await f.createDir("/in");
+          if (!(await f.mount("WORKERFS" as never, { files: [new File([file], inName)] }, "/in"))) throw new Error("mount");
+          inPath = `/in/${inName}`;
+        } catch { inPath = inName; await f.writeFile(inName, await fetchFile(file)); }
+        let seconds = seconds0;
+        if (!seconds && targetMode && !fits) { // the browser could not read the length: ask FFmpeg
+          stage = "probe"; let log = ""; let probing = true;
+          f.on("log", ({ message }) => { if (probing) log += message + "\n"; });
+          await f.exec(["-i", inPath]); probing = false;
+          if (!/Video:/.test(log)) throw new Error("novideo");
+          const d = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(log);
+          seconds = d ? +d[1] * 3600 + +d[2] * 60 + +d[3] : 0;
+          const dim = /Video:.*?,\s*(\d{2,5})x(\d{2,5})/.exec(log); if (dim) info += `, ${dim[1]}x${dim[2]}`;
+        }
+        const maxH = lean ? Math.min(maxH0 || 480, 480) : maxH0;
+        const vf = maxH > 0 ? `scale=-2:'min(ih,${maxH})'` : "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+        let rate: string[];
+        if (targetMode && !fits) {
+          if (!seconds) throw new Error("noduration");
+          const kbps = Math.min(6000, Math.floor((targetMB * MB * 0.9 * 8) / seconds / 1000) - AUDIO_KBPS);
+          if (kbps < MIN_VIDEO_KBPS) throw new Error(`long:${Math.round(seconds / 60)}`);
+          rate = ["-b:v", `${kbps}k`, "-maxrate", `${Math.round(kbps * 1.4)}k`, "-bufsize", `${kbps * 2}k`];
+        } else rate = ["-crf", String(fits ? CRF.medium : CRF[quality])];
+        f.on("progress", ({ progress }) => setPct(Math.max(0, Math.min(99, Math.round(progress * 100)))));
+        stage = lean ? "encode (low-memory)" : "encode";
+        const speed = lean ? ["-preset", "ultrafast", "-x264-params", "rc-lookahead=0:bframes=0:ref=1:sync-lookahead=0", "-threads", "1"] : ["-preset", "veryfast"];
+        const code = await f.exec(["-i", inPath, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-c:v", "libx264", ...speed, ...rate, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", `${AUDIO_KBPS}k`, "-sn", ...(lean ? [] : ["-movflags", "+faststart"]), "out.mp4"]);
+        if (code !== 0) throw new Error("exec");
+        const data = (await f.readFile("out.mp4")) as Uint8Array;
+        return new Blob([data as unknown as BlobPart], { type: "video/mp4" });
+      } finally {
+        try { await f?.deleteFile("out.mp4"); } catch {}
+        try { f?.terminate(); } catch {}
+        ff.current = null;
+      }
+    };
+
+    try {
+      let blob: Blob; let leanUsed = false;
+      try { blob = await attempt(false); }
+      catch (e) {
+        if (!cancelled.current && /abort|memory/i.test(((e as Error).message || "") + last)) { setNotice("The first try ran out of memory. Trying again with low-memory settings (slower, 480p at most)…"); setPct(0); leanUsed = true; blob = await attempt(true); }
+        else throw e;
+      }
       setPct(100);
       if (blob.size >= file.size) setNotice("The compressed video is not smaller than the original at these settings. Try Low quality, a smaller size or a lower resolution.");
       else {
         setOut({ url: urls.make(blob), name: `${baseName(file.name)}-compressed.mp4`, size: blob.size });
-        if (fits) setNotice(`This video was already under ${targetMB} MB, so it was compressed at normal quality instead of to a target size.`);
+        if (leanUsed) setNotice("Done with low-memory settings: the video was reduced to 480p or lower to fit in this device's memory.");
+        else if (fits) setNotice(`This video was already under ${targetMB} MB, so it was compressed at normal quality instead of to a target size.`);
         else if (targetMode && blob.size > targetMB * MB) setNotice(`The result is ${fmtSize(blob.size)}, a little above ${targetMB} MB. Choose a smaller target or lower resolution and try again.`);
+        else setNotice("");
       }
     } catch (e) {
       const m = (e as Error).message || "";
+      const tail = ` [${info}${stage ? `; step: ${stage}` : ""}${last ? `; ${last.slice(0, 100)}` : ""}]`;
       if (cancelled.current) setNotice("Cancelled.");
       else if (m === "novideo") setError("No video track was found in this file.");
       else if (m === "noduration") setError("The length of this video could not be read. Try Manual quality instead.");
       else if (m.startsWith("long:")) setError(`This video is about ${m.slice(5)} min long, too long to reach ${targetMB} MB without very poor quality. Choose a bigger size, or trim the video first.`);
-      else if (/abort|memory/i.test(m + last)) setError("This device ran out of memory while compressing. Try a lower resolution (480p or 360p under Manual), a shorter or smaller video, close other tabs, or use a computer instead of a phone.");
-      else setError(`Compression failed at the "${stage}" step${last ? ` (${last.slice(0, 120)})` : ""}${m && m !== "exec" ? ` [${m.slice(0, 80)}]` : ""}. The file may be damaged, in an unsupported format, or too big for this device's memory. Try a smaller file or lower resolution.`);
-    } finally {
-      try { await f?.deleteFile(inName); await f?.deleteFile("out.mp4"); } catch {}
-      try { f?.terminate(); } catch {}
-      ff.current = null; setBusy(false);
-    }
+      else if (/abort|memory/i.test(m + last)) setError("This device ran out of memory, even with low-memory settings. Try a shorter or smaller video, close other tabs, or use a computer instead of a phone." + tail);
+      else setError("Compression failed. The file may be damaged, in an unsupported format, or too big for this device's memory." + tail);
+    } finally { setBusy(false); }
   }
   function cancel() { cancelled.current = true; try { ff.current?.terminate(); } catch {} }
 
