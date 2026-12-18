@@ -44,33 +44,35 @@ export default function VideoCompressor() {
     const targetMB = goal === "custom" ? customMB : g0.targetMB;
     const targetMode = goal !== "manual";
     if (goal === "custom" && !(customMB >= 1)) { setError("Enter a target size of at least 1 MB."); return; }
-    if (targetMode && file.size <= targetMB * MB) { setError(""); setNotice(`This video is already ${fmtSize(file.size)}, which fits under ${targetMB} MB. You can send it as it is. Choose a smaller size if you still want to shrink it.`); return; }
+    const fits = targetMode && file.size <= targetMB * MB; // already small enough: still compress, at normal quality
     setBusy(true); setError(""); setNotice(""); setPct(0); setOut(null); cancelled.current = false;
     const gate = await allowStart("video-compressor");
     if (!gate.ok) { setBusy(false); setError(gate.error); return; }
     const inName = `input.${extOf(file.name).replace(/[^a-z0-9]/g, "").slice(0, 5) || "mp4"}`;
     let f: FFmpeg | null = null;
+    let stage = "start", last = "";
     try {
       const [{ FFmpeg }, { fetchFile }] = await Promise.all([import("@ffmpeg/ffmpeg"), import("@ffmpeg/util")]);
-      f = new FFmpeg(); ff.current = f;
+      stage = "load"; f = new FFmpeg(); ff.current = f;
       await f.load({ coreURL: "/ffmpeg/ffmpeg-core.js", wasmURL: "/ffmpeg/ffmpeg-core.wasm" });
-      await f.writeFile(inName, await fetchFile(file));
+      stage = "read"; await f.writeFile(inName, await fetchFile(file));
       // Read length and picture size from ffmpeg's own report.
-      let log = ""; const onLog = ({ message }: { message: string }) => { log += message + "\n"; };
-      f.on("log", onLog); await f.exec(["-i", inName]); f.off("log", onLog);
+      stage = "probe"; let log = ""; let probing = true;
+      f.on("log", ({ message }) => { last = message; if (probing) log += message + "\n"; });
+      await f.exec(["-i", inName]); probing = false;
       if (!/Video:/.test(log)) throw new Error("novideo");
       const d = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(log);
       const seconds = d ? +d[1] * 3600 + +d[2] * 60 + +d[3] : 0;
       const maxH = goal === "custom" || goal === "manual" ? height : g0.maxHeight;
       const vf = maxH > 0 ? `scale=-2:'min(ih,${maxH})'` : "scale=trunc(iw/2)*2:trunc(ih/2)*2";
       let rate: string[];
-      if (targetMode) {
+      if (targetMode && !fits) {
         if (!seconds) throw new Error("noduration");
         const kbps = Math.min(6000, Math.floor((targetMB * MB * 0.9 * 8) / seconds / 1000) - AUDIO_KBPS);
         if (kbps < MIN_VIDEO_KBPS) throw new Error(`long:${Math.round(seconds / 60)}`);
         rate = ["-b:v", `${kbps}k`, "-maxrate", `${Math.round(kbps * 1.4)}k`, "-bufsize", `${kbps * 2}k`];
-      } else rate = ["-crf", String(CRF[quality])];
-      f.on("progress", ({ progress }) => setPct(Math.max(0, Math.min(99, Math.round(progress * 100)))));
+      } else rate = ["-crf", String(fits ? CRF.medium : CRF[quality])];
+      stage = "encode"; f.on("progress", ({ progress }) => setPct(Math.max(0, Math.min(99, Math.round(progress * 100)))));
       const code = await f.exec(["-i", inName, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", ...rate, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", `${AUDIO_KBPS}k`, "-sn", "-movflags", "+faststart", "out.mp4"]);
       if (code !== 0) throw new Error("exec");
       const data = (await f.readFile("out.mp4")) as Uint8Array;
@@ -79,7 +81,8 @@ export default function VideoCompressor() {
       if (blob.size >= file.size) setNotice("The compressed video is not smaller than the original at these settings. Try Low quality, a smaller size or a lower resolution.");
       else {
         setOut({ url: urls.make(blob), name: `${baseName(file.name)}-compressed.mp4`, size: blob.size });
-        if (targetMode && blob.size > targetMB * MB) setNotice(`The result is ${fmtSize(blob.size)}, a little above ${targetMB} MB. Choose a smaller target or lower resolution and try again.`);
+        if (fits) setNotice(`This video was already under ${targetMB} MB, so it was compressed at normal quality instead of to a target size.`);
+        else if (targetMode && blob.size > targetMB * MB) setNotice(`The result is ${fmtSize(blob.size)}, a little above ${targetMB} MB. Choose a smaller target or lower resolution and try again.`);
       }
     } catch (e) {
       const m = (e as Error).message || "";
@@ -87,7 +90,7 @@ export default function VideoCompressor() {
       else if (m === "novideo") setError("No video track was found in this file.");
       else if (m === "noduration") setError("The length of this video could not be read. Try Manual quality instead.");
       else if (m.startsWith("long:")) setError(`This video is about ${m.slice(5)} min long, too long to reach ${targetMB} MB without very poor quality. Choose a bigger size, or trim the video first.`);
-      else setError("Compression failed. The file may be damaged, in an unsupported format, or too big for this device's memory. Try a smaller file or lower resolution.");
+      else setError(`Compression failed at the "${stage}" step${last ? ` (${last.slice(0, 120)})` : ""}${m && m !== "exec" ? ` [${m.slice(0, 80)}]` : ""}. The file may be damaged, in an unsupported format, or too big for this device's memory. Try a smaller file or lower resolution.`);
     } finally {
       try { await f?.deleteFile(inName); await f?.deleteFile("out.mp4"); } catch {}
       try { f?.terminate(); } catch {}
