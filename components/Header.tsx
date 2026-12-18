@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { tools } from "@/lib/tools";
+import { COMPRESSOR_PATHS } from "@/lib/compressors/registry";
 export default function Header({ brandName = "VideoDownloaderZ", tagline = "Download · Convert · Enjoy", logoUrl = "" }: { brandName?: string; tagline?: string; logoUrl?: string }) {
   const [theme, setTheme] = useState("dark");
   const [role, setRole] = useState<string | null>(null);
@@ -9,6 +10,7 @@ export default function Header({ brandName = "VideoDownloaderZ", tagline = "Down
   const pathname = usePathname() || "/";
   const isActive = (key: string) => {
     if (key === "home") return pathname === "/";
+    if (key === "compressors") return COMPRESSOR_PATHS.includes(pathname);
     if (key === "tools") return pathname === "/tools" || tools.some((t) => pathname === "/" + t.slug);
     return pathname === "/" + key || pathname.startsWith("/" + key + "/");
   };
@@ -37,6 +39,7 @@ export default function Header({ brandName = "VideoDownloaderZ", tagline = "Down
       <nav aria-label="Main">
         <a className={cls("home")} aria-current={cur("home")} href="/">Home</a>
         <a className={cls("tools")} aria-current={cur("tools")} href="/tools">All Tools</a>
+        <a className={cls("compressors")} aria-current={cur("compressors")} href="/compressors">Compressors</a>
         <a className={cls("blog")} aria-current={cur("blog")} href="/blog">Blog</a>
         <a className={cls("about")} aria-current={cur("about")} href="/about">About</a>
         <a className={cls("contact")} aria-current={cur("contact")} href="/contact">Contact</a>
