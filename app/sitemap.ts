@@ -1,10 +1,13 @@
 import type { MetadataRoute } from "next";
 import { getSupabase } from "@/lib/supabase";
 import { tools } from "@/lib/tools";
+import { COMPRESSOR_PATHS } from "@/lib/compressors/registry";
 export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
-  const out: MetadataRoute.Sitemap = [{ url: base }, { url: `${base}/tools` }, { url: `${base}/blog` }, { url: `${base}/contact` }];
+  const out: MetadataRoute.Sitemap = [{ url: base }, { url: `${base}/tools` }, { url: `${base}/blog` }, { url: `${base}/contact` }, ...COMPRESSOR_PATHS.map((p) => ({ url: `${base}${p}` }))];
+  // Compressor tool rows also exist in public.tools, so they come back from the database too: keep each URL once.
+  const uniq = (l: MetadataRoute.Sitemap) => [...new Map(l.map((e) => [e.url, e])).values()];
   const sb = getSupabase();
   if (!sb) return [...out, ...tools.map((t) => ({ url: `${base}/${t.slug}` }))];
   const [tl, pg, ps, ni] = await Promise.all([
@@ -16,8 +19,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const noindex = new Set((ni.data ?? []).map((r) => r.ref_id));
   const ok = (r: { id: string }) => !noindex.has(r.id);
   const toolRows = tl.error ? tools.map((t) => ({ id: t.slug, slug: t.slug })) : tl.data ?? [];
-  return [...out,
+  return uniq([...out,
     ...toolRows.filter(ok).map((t) => ({ url: `${base}/${t.slug}` })),
     ...(pg.data ?? []).filter(ok).map((p) => ({ url: `${base}/${p.slug}`, lastModified: p.updated_at })),
-    ...(ps.data ?? []).filter(ok).map((p) => ({ url: `${base}/blog/${p.slug}`, lastModified: p.updated_at }))];
+    ...(ps.data ?? []).filter(ok).map((p) => ({ url: `${base}/blog/${p.slug}`, lastModified: p.updated_at }))]);
 }
