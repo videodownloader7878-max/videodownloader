@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { tools } from "@/lib/tools";
+import { isCompressor } from "@/lib/compressors/registry";
 import { getToolStatus, unavailableResponse } from "@/lib/toolStatus";
 import { limited } from "@/lib/rateLimit";
 import { sameOrigin } from "@/lib/auth";
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
   let body: { slug?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
   const slug = typeof body.slug === "string" ? body.slug : "";
-  if (!tools.some((t) => t.slug === slug)) return NextResponse.json({ error: "Unknown tool." }, { status: 404 });
+  if (!tools.some((t) => t.slug === slug) && !isCompressor(slug)) return NextResponse.json({ error: "Unknown tool." }, { status: 404 });
   const s = await getToolStatus(slug);
   if (!s.enabled) return unavailableResponse(s);
   try { await createAdminClient().from("usage_events").insert({ event_type: "tool_use", tool_slug: slug, path: `/${slug}`, visitor_hash: visitorHash(req) }); } catch { /* usage tracking is best-effort */ }
