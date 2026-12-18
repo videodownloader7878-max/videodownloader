@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/lib/audit";
 import { tools as toolList } from "@/lib/tools";
+import { isCompressor } from "@/lib/compressors/registry";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROLES = ["super_admin", "admin", "editor", "user"];
 const MSG = ["unread", "read", "replied", "archived"];
@@ -101,7 +102,7 @@ export async function saveTool(slug: string, f: FormData) {
 export async function setToolStatus(slug: string, f: FormData) {
   await guard();
   const back = "/admin/tools"; const intent = text(f, "intent", 10);
-  if (!toolList.some((t) => t.slug === slug) || !["enable", "disable", "message"].includes(intent)) redirect(`${back}?error=Invalid+input`);
+  if ((!toolList.some((t) => t.slug === slug) && !isCompressor(slug)) || !["enable", "disable", "message"].includes(intent)) redirect(`${back}?error=Invalid+input`);
   const sb = createClient();
   const { data: tool } = await sb.from("tools").select("id,name").eq("slug", slug).maybeSingle();
   if (!tool) redirect(`${back}?error=Tool+not+found`);
