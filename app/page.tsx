@@ -4,6 +4,7 @@ import Footer from "@/components/SiteFooter";
 import ArticlesSection from "@/components/ArticlesSection";
 import AdSlot from "@/components/AdSlot";
 import { tools } from "@/lib/tools";
+import { compressors } from "@/lib/compressors/registry";
 import { getSetting, HOME_DEFAULTS } from "@/lib/settings";
 import { HOME_SEO } from "@/lib/homeContent";
 import { HomeIntro, HomeAllTools, HomeGuide, HomeFaq, HomeResponsible, HomeFinalCta } from "@/components/HomeSeo";
@@ -46,6 +47,11 @@ export default async function Home() {
         <span className="pill">{h.tools_pill}</span><h2 id="th">{h.tools_title}</h2><p className="sub">{h.tools_desc}</p>
         <div className="grid">{tools.slice(0, 8).map((t) => (<a key={t.slug} className="tool" href={`/${t.slug}`}><span className="ic" style={{ background: t.bg }}>{t.glyph}</span><span>{t.name}</span><em>›</em></a>))}</div>
         <p style={{ textAlign: "center", margin: "18px 0 0" }}><a className="btn" href="/tools">View all tools →</a></p>
+      </section>
+      <section className="panel" id="compressors" aria-labelledby="czh">
+        <span className="pill">🗜 Compressors <span className="cz-new">NEW</span></span><h2 id="czh">Free Online File Compressors</h2><p className="sub">Make videos, images, PDFs and files smaller in your browser</p>
+        <div className="grid">{compressors.map((c) => (<a key={c.slug} className="tool" href={`/${c.slug}`}><span className="ic" style={{ background: c.bg }}>{c.glyph}</span><span>{c.name}</span><em>›</em></a>))}</div>
+        <p style={{ textAlign: "center", margin: "18px 0 0" }}><a className="btn" href="/compressors">View all compressors →</a></p>
       </section>
       <AdSlot placement="homepage" />
       <HomeAllTools />
