@@ -5,7 +5,7 @@ All compression runs in the visitor's browser (FFmpeg.wasm, canvas in a Web Work
 
 ## Deploy
 1. `npm install` (adds `fflate`, `pdf-lib`, `pdfjs-dist`; `postinstall` now also copies pdf.js into `public/pdfjs`).
-2. Run `supabase/migrations/0010_compressors.sql` once in the Supabase SQL editor. It adds the four tools to **Admin > Tool Management** (on/off, maintenance message, usage counts) and reserves their slugs.
+2. No database change is needed. Usage tracking works as it is; admin on/off for these four tools needs rows in `public.tools` (not added), so they do not appear in Admin > Tool Management.
 3. `npm run build`, deploy.
 
 ## Where things live
