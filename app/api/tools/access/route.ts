@@ -23,3 +23,4 @@ export async function POST(req: Request) {
   try { await createAdminClient().from("usage_events").insert({ event_type: "tool_use", tool_slug: slug, path: `/${slug}`, visitor_hash: visitorHash(req) }); } catch { /* usage tracking is best-effort */ }
   return NextResponse.json({ ok: true });
 }
+
