@@ -27,7 +27,7 @@ export const pages: Record<string, PageContent> = {
       { q: "How do I compress a video for WhatsApp?", a: "Choose the WhatsApp option, add your video and press Compress. If the result is still too big, use WhatsApp small, or send the original as a document, which allows up to 2 GB." },
       { q: "Will the quality change?", a: "Yes. Compression removes detail to save space. The size presets pick the best quality that should fit the target, but results vary by video and we cannot guarantee a particular look." },
       { q: "Why is the compressed file not exactly the size I chose?", a: "The size is estimated from the video's length and the encoder can land slightly above or below. If it ends above your target, pick a smaller target and run it again." },
-      { q: "Which video formats work?", a: "MP4, MOV, WebM, MKV, AVI, M4V and other common formats that FFmpeg can read. Damaged or protected files cannot be processed." },
+      { q: "Which video formats work?", a: "MP4, MOV, WebM, MKV, AVI, M4V and other common formats that use H.264, HEVC (H.265) or VP9 video. Videos encoded with AV1, which some YouTube downloads and screen recorders produce, cannot be read; export them as MP4 (H.264) first. Damaged or protected files cannot be processed." },
     ],
     related: ["image-compressor", "pdf-compressor", "file-compressor"],
   },
