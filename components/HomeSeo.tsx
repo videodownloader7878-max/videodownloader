@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { HOME_SEO as H } from "@/lib/homeContent";
 import { tools } from "@/lib/tools";
+import { compressors } from "@/lib/compressors/registry";
+import { homeCompressors as HC } from "@/lib/compressors/content";
 const glyph = (slug: string) => tools.find((t) => t.slug === slug);
 const Ic = ({ slug }: { slug: string }) => { const t = glyph(slug); return <span className="ic" style={{ background: t?.bg }} aria-hidden="true">{t?.glyph}</span>; };
 
@@ -9,7 +11,21 @@ export function HomeIntro() {
     <h2 id="hs-intro-h" className="sr-only">About VideoDownloaderZ</h2>
     {H.intro.map((p) => <p key={p}>{p}</p>)}
     <p className="hs-bold"><strong>{H.introBold}</strong></p>
-    <div className="hs-btns"><Link className="btn" href="/youtube-downloader">Explore YouTube Downloader</Link><Link className="btn hs-ghost" href="/tools">Explore All Tools</Link></div>
+    <div className="hs-btns"><Link className="btn" href="/youtube-downloader">Explore YouTube Downloader</Link><Link className="btn hs-ghost" href="/tools">Explore All Tools</Link><Link className="btn hs-ghost" href="/compressors">Explore Compressors</Link></div>
+  </section>);
+}
+
+export function HomeAllCompressors() {
+  return (<section className="hs" id="all-compressors" aria-labelledby="hs-comp-h">
+    <h2 id="hs-comp-h">{HC.h2}</h2><p className="hs-sub">{HC.intro}</p>
+    <div className="hs-cards">{HC.cards.map((c) => { const k = compressors.find((x) => x.slug === c.slug)!; return (
+      <article className="hs-card" key={c.slug}>
+        <header><span className="ic" style={{ background: k.bg }} aria-hidden="true">{k.glyph}</span><h3>{k.name}</h3></header>
+        <p>{c.desc}</p>
+        <ul>{c.bullets.map((b) => <li key={b}>{b}</li>)}</ul>
+        <Link className="btn" href={`/${c.slug}`}>{c.btn}</Link>
+        <small><b>Related searches:</b> {c.rel}.</small>
+      </article>); })}</div>
   </section>);
 }
 
@@ -55,6 +71,6 @@ export function HomeResponsible() {
 export function HomeFinalCta() {
   return (<section className="hs hs-final" aria-labelledby="hs-final-h"><h2 id="hs-final-h">{H.finalH2}</h2><p>{H.finalP}</p>
     <p><strong>{H.finalBold}</strong></p>
-    <div className="hs-btns"><Link className="btn" href="/youtube-downloader">Explore YouTube Downloader</Link><Link className="btn" href="/instagram-downloader">Explore Instagram Downloader</Link><Link className="btn" href="/tiktok-downloader">Explore TikTok Downloader</Link></div></section>);
+    <div className="hs-btns"><Link className="btn" href="/youtube-downloader">Explore YouTube Downloader</Link><Link className="btn" href="/instagram-downloader">Explore Instagram Downloader</Link><Link className="btn" href="/tiktok-downloader">Explore TikTok Downloader</Link><Link className="btn" href="/compressors">Explore Compressors</Link></div></section>);
 }
 
