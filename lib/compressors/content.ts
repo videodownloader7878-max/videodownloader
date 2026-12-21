@@ -129,6 +129,17 @@ export const landing = {
   ] as Faq[],
 };
 
+export const homeCompressors = {
+  h2: "All Compressor Tools",
+  intro: "Need to make a file smaller before you send or upload it? These free compressors work in your browser, so your files stay on your device. Select a tool below to explore its options.",
+  cards: [
+    { slug: "video-compressor", desc: "Make a video small enough to send. Choose WhatsApp, email or your own size in MB, and the tool picks the settings for you.", bullets: ["Presets for WhatsApp and email", "Custom size or manual quality", "Before and after sizes shown", "Compressed in your browser"], btn: "Use Video Compressor", rel: "video compressor, compress video for WhatsApp, reduce video size, compress MP4" },
+    { slug: "image-compressor", desc: "Compress JPG, PNG and WebP images in batches and compare the result with the original before you download.", bullets: ["Up to 30 images at once", "Optional WebP conversion", "Before and after preview", "Download singly or as a ZIP"], btn: "Use Image Compressor", rel: "image compressor, compress JPG, compress PNG, reduce image size, WebP converter" },
+    { slug: "pdf-compressor", desc: "Reduce the size of a PDF with a safe clean-up, smaller embedded photos, or a strong mode for the smallest file.", bullets: ["Safe, Balanced and Strong modes", "Text stays selectable in Safe and Balanced", "Preview before download", "Honest result if it cannot shrink"], btn: "Use PDF Compressor", rel: "PDF compressor, reduce PDF size, compress PDF online, make PDF smaller" },
+    { slug: "file-compressor", desc: "Bundle files into a ZIP, compress one file with GZIP, or re-pack an existing ZIP, and see when a format cannot shrink further.", bullets: ["ZIP and GZIP creation", "Re-compress an existing ZIP", "Warns about already-compressed formats", "Progress and size comparison"], btn: "Use File Compressor", rel: "file compressor, create ZIP, GZIP compress, compress files online" },
+  ],
+};
+
 export const metaFor = (slug: string): Metadata => {
   const c = slug === "compressors" ? landing : pages[slug];
   return { title: c.title, description: c.description, alternates: { canonical: canon(`/${slug}`) }, robots: { index: true, follow: true }, openGraph: { title: c.title, description: c.description, url: canon(`/${slug}`), type: "website" } };
