@@ -7,7 +7,7 @@ import { tools } from "@/lib/tools";
 import { compressors } from "@/lib/compressors/registry";
 import { getSetting, HOME_DEFAULTS } from "@/lib/settings";
 import { HOME_SEO } from "@/lib/homeContent";
-import { HomeIntro, HomeAllTools, HomeGuide, HomeFaq, HomeResponsible, HomeFinalCta } from "@/components/HomeSeo";
+import { HomeIntro, HomeAllTools, HomeAllCompressors, HomeGuide, HomeFaq, HomeResponsible, HomeFinalCta } from "@/components/HomeSeo";
 import type { Metadata } from "next";
 import { canon } from "@/lib/seo";
 export const revalidate = 60;
@@ -55,6 +55,7 @@ export default async function Home() {
       </section>
       <AdSlot placement="homepage" />
       <HomeAllTools />
+      <HomeAllCompressors />
       <HomeGuide />
       <HomeFaq />
       <HomeResponsible />
