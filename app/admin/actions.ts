@@ -114,3 +114,4 @@ export async function setToolStatus(slug: string, f: FormData) {
   revalidatePath(`/${slug}`); revalidatePath(back);
   redirect(`${back}?ok=${enc(intent === "enable" ? `${tool.name} enabled` : intent === "disable" ? `${tool.name} disabled` : `${tool.name}: message saved`)}`);
 }
+
