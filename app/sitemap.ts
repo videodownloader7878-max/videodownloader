@@ -24,3 +24,4 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(pg.data ?? []).filter(ok).map((p) => ({ url: `${base}/${p.slug}`, lastModified: p.updated_at })),
     ...(ps.data ?? []).filter(ok).map((p) => ({ url: `${base}/blog/${p.slug}`, lastModified: p.updated_at }))]);
 }
+
