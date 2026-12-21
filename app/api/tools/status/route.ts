@@ -14,3 +14,4 @@ export async function GET(req: Request) {
   const s = await getToolStatus(slug);
   return NextResponse.json({ enabled: s.enabled, message: s.enabled ? null : s.message }, { headers: { "Cache-Control": "no-store" } });
 }
+
