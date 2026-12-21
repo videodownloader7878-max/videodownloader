@@ -67,7 +67,7 @@ export default function VideoCompressor() {
     if (!gate.ok) { setBusy(false); setError(gate.error); return; }
     const inName = `input.${extOf(file.name).replace(/[^a-z0-9]/g, "").slice(0, 5) || "mp4"}`;
     const maxH0 = goal === "custom" || goal === "manual" ? height : g0.maxHeight;
-    let stage = "start", last = "", info = `${fmtSize(file.size)}`;
+    let stage = "start", last = "", vcodec = "", decodeFail = false, info = `${fmtSize(file.size)}`;
     const seconds0 = await elementDuration(file); // read the length with the browser, so FFmpeg needs only one run
     if (seconds0) info += `, ${Math.round(seconds0)}s`;
 
@@ -76,7 +76,11 @@ export default function VideoCompressor() {
       let f: FFmpeg | null = null;
       try {
         const [{ FFmpeg }, { fetchFile }] = await Promise.all([import("@ffmpeg/ffmpeg"), import("@ffmpeg/util")]);
-        stage = "load"; f = new FFmpeg(); ff.current = f; f.on("log", ({ message }) => { last = message; });
+        stage = "load"; f = new FFmpeg(); ff.current = f; f.on("log", ({ message }) => {
+          last = message;
+          const c = /Video:\s*([a-z0-9_]+)/i.exec(message); if (c && !vcodec) vcodec = c[1].toLowerCase();
+          if (/Failed to get pixel format|Error while decoding stream #0:0|Decoder \(codec .*\) not found|Unsupported codec/i.test(message)) decodeFail = true;
+        });
         await f.load({ coreURL: "/ffmpeg/ffmpeg-core.js", wasmURL: "/ffmpeg/ffmpeg-core.wasm" });
         // Mount the file instead of copying it into FFmpeg's memory, so big videos do not exhaust it.
         stage = "read"; let inPath = inName;
@@ -126,7 +130,7 @@ export default function VideoCompressor() {
       let blob: Blob; let leanUsed = false;
       try { blob = await attempt(false); }
       catch (e) {
-        if (!cancelled.current && /abort|memory/i.test(((e as Error).message || "") + last)) { setNotice("The first try ran out of memory. Trying again with low-memory settings (slower, 480p at most)…"); setPct(0); leanUsed = true; blob = await attempt(true); }
+        if (!cancelled.current && !decodeFail && /abort|memory/i.test(((e as Error).message || "") + last)) { setNotice("The first try ran out of memory. Trying again with low-memory settings (slower, 480p at most)…"); setPct(0); leanUsed = true; blob = await attempt(true); }
         else throw e;
       }
       setPct(100);
@@ -142,6 +146,7 @@ export default function VideoCompressor() {
       const m = (e as Error).message || "";
       const tail = ` [${info}${stage ? `; step: ${stage}` : ""}${last ? `; ${last.slice(0, 100)}` : ""}]`;
       if (cancelled.current) setNotice("Cancelled.");
+      else if (decodeFail) setError(`This video uses the ${vcodec ? vcodec.toUpperCase() : "an unsupported"} video format, which this tool cannot read in the browser.${vcodec === "av1" ? " AV1 is common in YouTube downloads and some screen recordings. Download or export the video as MP4 (H.264) instead, then compress it here." : " Convert it to MP4 (H.264) first, then compress it here."}`);
       else if (m === "novideo") setError("No video track was found in this file.");
       else if (m === "noduration") setError("The length of this video could not be read. Try Manual quality instead.");
       else if (m.startsWith("long:")) setError(`This video is about ${m.slice(5)} min long, too long to reach ${targetMB} MB without very poor quality. Choose a bigger size, or trim the video first.`);
