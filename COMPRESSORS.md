@@ -15,3 +15,4 @@ All compression runs in the visitor's browser (FFmpeg.wasm, canvas in a Web Work
 
 ## Before enforcing the CSP (currently report-only)
 Previews use `blob:` URLs, so add `media-src 'self' blob:` and `blob:` to `frame-src` in `next.config.mjs` before switching the policy to enforcing.
+
