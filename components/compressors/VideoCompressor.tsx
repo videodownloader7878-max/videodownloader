@@ -125,6 +125,7 @@ export default function VideoCompressor() {
         ff.current = null;
       }
     };
+
     try {
       let blob: Blob; let leanUsed = false;
       try { blob = await attempt(false); }
